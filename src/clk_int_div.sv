@@ -289,7 +289,7 @@ module clk_int_div #(
     if (!rst_ni) begin
       t_ff1_q = '0; // Intentional blocking assignment! Do not replace!
     end else begin
-      if (t_ff1_en) begin
+      if (t_ff1_en || clear_toggle_flops) begin
         t_ff1_q = t_ff1_d; // Intentional blocking assignment! Do not replace!
       end
     end
@@ -301,7 +301,7 @@ module clk_int_div #(
     if (!rst_ni) begin
       t_ff2_q = '0; // Intentional blocking assignment! Do not replace!
     end else begin
-      if (t_ff2_en) begin
+      if (t_ff2_en || clear_toggle_flops) begin
         t_ff2_q = t_ff2_d; // Intentional blocking assignment! Do not replace!
       end
     end
