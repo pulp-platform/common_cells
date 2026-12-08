@@ -1,17 +1,26 @@
+[tasks]
+transient_prove transient prove
+sticky_prove sticky prove
+transient_cover transient cover
+sticky_cover sticky cover
+
 [options]
-mode prove
-depth 100
+prove: mode prove
+cover: mode cover
+depth 20
 
 [engines]
-smtbmc
+smtbmc z3
 
 [script]
-read -formal cc_delta_counter.sv
-read -formal cc_counter.sv
-read -formal cc_counter_properties.sv
+plugin -i slang.so
+transient: read_slang --std 1800-2017 -I. --top cc_counter cc_delta_counter.sv cc_counter.sv cc_counter_properties.sv
+sticky: read_slang --std 1800-2017 -I. --top cc_counter -G StickyOverflow=1 cc_delta_counter.sv cc_counter.sv cc_counter_properties.sv
 prep -top cc_counter
 
 [files]
 cc_counter_properties.sv
 ../src/cc_counter.sv
 ../src/cc_delta_counter.sv
+common_cells/registers.svh ../include/common_cells/registers.svh
+common_cells/deprecated/registers.svh ../include/common_cells/deprecated/registers.svh
