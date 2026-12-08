@@ -158,6 +158,7 @@ sources:
       - test/cc_clk_int_div_static_tb.sv
       - test/cc_clk_mux_glitch_free_tb.sv
       - test/cc_lossy_valid_to_stream_tb.sv
+      - test/cc_majority_vote_filter_tb.sv
 
   - target: synth_test
     files:
