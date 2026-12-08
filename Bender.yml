@@ -146,6 +146,7 @@ sources:
       - test/cc_popcount_tb.sv
       - test/cc_rr_arb_tree_tb.sv
       - test/cc_stream_downsizer_tb.sv
+      - test/cc_stream_fork_dynamic_tb.sv
       - test/cc_stream_register_tb.sv
       - test/cc_stream_to_mem_tb.sv
       - test/cc_stream_upsizer_tb.sv
