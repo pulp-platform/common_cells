@@ -41,7 +41,9 @@ module cc_lfsr_16bit #(
     always_comb begin
 
         automatic logic shift_in;
-        shift_in = !(shift_q[15] ^ shift_q[12] ^ shift_q[5] ^ shift_q[1]);
+        // XNOR form of x^16 + x^15 + x^13 + x^4 + 1.
+        // The all-ones seed locks up; the zero seed has period 2^16 - 1.
+        shift_in = !(shift_q[15] ^ shift_q[14] ^ shift_q[12] ^ shift_q[3]);
 
         shift_d = shift_q;
 
