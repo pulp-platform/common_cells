@@ -16,7 +16,7 @@ module cc_counter_properties #(
 )(
     input logic             clk_i,
     input logic             rst_ni,
-    input logic             clear_i, // synchronous clear
+    input logic             clr_i, // synchronous clear
     input logic             en_i, // enable the counter
     input logic             load_i, // load a new value
     input logic             down_i, // downcount, default is up
@@ -25,74 +25,59 @@ module cc_counter_properties #(
     input logic             overflow_o
 );
 
-    logic resetting;
-    logic count_up;
-    logic count_down;
+    localparam logic [WIDTH-1:0] One = {{WIDTH-1{1'b0}}, 1'b1};
 
-    // very first clock indicator
-    logic init = 1'b0;
-    always_ff @(posedge clk_i) init <= 1'b1;
+    logic past_valid = 1'b0;
+    logic count_up, count_down, wrap_up, wrap_down;
 
-    // make sure that we touch the reset but otherwise we don't constrain it in
-    // any way
-    assume property (@(posedge clk_i) (!init) |-> !rst_ni);
+    assign count_up = en_i && !down_i && !clr_i && !load_i;
+    assign count_down = en_i && down_i && !clr_i && !load_i;
+    assign wrap_up = count_up && q_o == '1;
+    assign wrap_down = count_down && q_o == '0;
 
-    // if we are not regulary using the counter
-    assign resetting = (clear_i || load_i);
+    // Clocked immediate assertions let the open-source Slang frontend
+    // elaborate the same one-cycle checks expressed using $past.
+    always @(posedge clk_i) begin
+        past_valid <= 1'b1;
+        if (!past_valid)
+            assume (!rst_ni);
 
-    // direction
-    assign count_up = en_i && !down_i;
-    assign count_down = en_i && down_i;
+        if (past_valid && rst_ni) begin
+            if (!$past(rst_ni) || $past(clr_i)) begin
+                assert (q_o == '0);
+                assert (!overflow_o);
+            end else if ($past(load_i)) begin
+                assert (q_o == $past(d_i));
+                assert (!overflow_o);
+            end else if ($past(count_up)) begin
+                assert (q_o == $past(q_o) + One);
+            end else if ($past(count_down)) begin
+                assert (q_o == $past(q_o) - One);
+            end else begin
+                assert (q_o == $past(q_o));
+            end
 
-    // test if we can count up
-    assert property (@(posedge clk_i)
-        disable iff (!rst_ni)
-        (count_up && !resetting) |=> q_o == $past(q_o) + {{WIDTH-1{1'b0}}, 1'b1});
+            if ($past(rst_ni) && !$past(clr_i || load_i)) begin
+                // Sticky mode latches a wrap; transient mode exposes the
+                // high bit of the extended counter, which toggles on wraps.
+                if (STICKY_OVERFLOW)
+                    assert (overflow_o == $past(overflow_o || wrap_up || wrap_down));
+                else
+                    assert (overflow_o == ($past(overflow_o) ^ $past(wrap_up || wrap_down)));
+            end
 
-    // and count down
-    assert property (@(posedge clk_i)
-        disable iff (!rst_ni)
-        (count_down && !resetting) |=> q_o == $past(q_o) - {{WIDTH-1{1'b0}}, 1'b1});
-
-    // can we clear the counter synchronously
-    assert property (@(posedge clk_i)
-        disable iff (!rst_ni)
-        clear_i |=> q_o == '0);
-
-    // does loading work, considering that clearing has priority
-    assert property (@(posedge clk_i)
-        disable iff (!rst_ni)
-        (load_i && !clear_i) |=> q_o == $past(d_i));
-
-    // do we set overflow flags correctly
-    // if we count up and overflow do we set it?
-    assert property (@(posedge clk_i)
-        disable iff (!rst_ni)
-        (($past(q_o) > q_o) && $past(count_up) && $past(!resetting) && $past(!overflow_o))
-        |-> (overflow_o));
-    assert property (@(posedge clk_i)
-        disable iff (!rst_ni)
-        (($past(q_o) < q_o) && $past(count_down) && $past(!resetting) && $past(!overflow_o))
-        |-> (overflow_o));
-
-    // in sticky mode the overflow flag can only be cleared with a clear or load
-    if (STICKY_OVERFLOW == 1'b1) begin
-        assert property(@(posedge clk_i)
-            disable iff (!rst_ni)
-            (overflow_o && !resetting |=> overflow_o));
+            if ($past(rst_ni)) begin
+                cover ($past(wrap_up) && overflow_o);
+                cover ($past(wrap_down) && overflow_o);
+                cover ($past(clr_i && load_i && d_i != '0) && q_o == '0);
+                cover ($past(load_i && !clr_i && d_i != '0) && q_o == $past(d_i));
+            end
+        end
     end
-
-    // cover sequence should touch interesting cases
-    cover property (@(posedge clk_i)
-        overflow_o == 1'b1);
-    cover property (@(posedge clk_i)
-        clear_i == 1'b1);
-    cover property (@(posedge clk_i)
-        load_i == 1'b1);
 
 endmodule // cc_counter_properties
 
 // propagate parameters from cc_counter to properties
 bind cc_counter cc_counter_properties #(
-    .WIDTH(WIDTH), .STICKY_OVERFLOW(STICKY_OVERFLOW)
+    .WIDTH(Width), .STICKY_OVERFLOW(StickyOverflow)
 ) i_counter_properties(.*);
