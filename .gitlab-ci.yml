@@ -99,6 +99,8 @@ tests:
           - cc_stream_xbar_tb
           - cc_sub_per_hash_tb
           - cc_lossy_valid_to_stream_tb
+      - TOPLEVEL: cc_stream_throttle_tb
+        PARAM1: [-GMaxNumPending=1, -GMaxNumPending=3, -GMaxNumPending=4]
       - TOPLEVEL: cc_graycode_tb
         PARAM1: [-GN=1, -GN=2, -GN=3, -GN=4, -GN=8, -GN=16]
       - TOPLEVEL: cc_fifo_tb
