@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Fixed
 - `cc_exp_backoff`: Fix the out-of-range part-select for `MaxExp == 1` so the backoff mask saturates at `2**MaxExp-1`
+- `popcount` (deprecated wrapper): Fix the width mismatch with `cc_popcount` for an `INPUT_WIDTH` that is not a power of two
 
 ## 2.0.0-beta.3 - 2026-07-29
 ### Added
