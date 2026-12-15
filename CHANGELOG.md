@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [Unreleased]
 ### Added
 - `cc_stream_downsizer`, `cc_stream_upsizer`: Add ready/valid stream width converters
+- Use the Bender target `cc_no_deprecated_warnings` to suppress migration warnings while keeping the legacy wrappers.
+
+### Changed
+- Remove `clr_i` connections from `cc_edge_detect` and `cc_sync_wedge`, and `en_i` from `cc_sync_wedge`. The deprecated `sync_wedge` wrapper still accepts `en_i` but ignores it.
 
 ### Fixed
+- `cc_rstgen_bypass`: Avoid an out-of-range select when `NumRegs == 1`.
+- `cc_stream_fifo_optimal_wrap`: Drive `usage_o` low at `Depth == 2`, where the spill register does not report occupancy.
 - `cc_stream_throttle` and deprecated `stream_throttle` now block new requests at zero credit. Previously, zero allowed unlimited requests.
 - `cc_stream_throttle`: Widen `credit_i` for power-of-two limits above one to represent `MaxNumPending`. The deprecated wrapper retains its original width.
 - `cc_pkg::cnt_width`: Return 32 for the maximum unsigned 32-bit count.
