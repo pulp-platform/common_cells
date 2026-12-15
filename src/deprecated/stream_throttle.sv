@@ -20,6 +20,8 @@ module stream_throttle #(
   input  logic    rsp_ready_i,
   input  credit_t credit_i
 );
+  localparam int unsigned CreditWidth = cc_pkg::cnt_width(MaxNumPending);
+
   // synthesis translate_off
   `ifndef COMMON_CELLS_NO_DEPRECATED_WARNINGS
   initial $warning("Module '%m' is deprecated. Use 'cc_stream_throttle' instead.");
@@ -38,6 +40,6 @@ module stream_throttle #(
     .req_ready_o ( req_ready_o ),
     .rsp_valid_i ( rsp_valid_i ),
     .rsp_ready_i ( rsp_ready_i ),
-    .credit_i    ( cc_pkg::cnt_width(MaxNumPending)'(unsigned'(credit_i)) )
+    .credit_i    ( CreditWidth'(unsigned'(credit_i)) )
   );
 endmodule
