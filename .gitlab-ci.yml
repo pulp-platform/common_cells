@@ -84,6 +84,7 @@ tests:
           - cc_clk_mux_glitch_free_tb
           - cc_id_queue_tb
           - cc_isochronous_crossing_tb
+          - cc_lfsr_16bit_tb
           - cc_passthrough_stream_fifo_tb
           - cc_popcount_tb
           - cc_rr_arb_tree_tb

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - `cc_stream_downsizer`, `cc_stream_upsizer`: Add ready/valid stream width converters
 
 ### Fixed
+- `cc_lfsr_16bit`: Extend the period from 64,897 to 65,535 cycles, changing the deterministic output sequence
 - `cc_exp_backoff`: Fix the out-of-range part-select for `MaxExp == 1` so the backoff mask saturates at `2**MaxExp-1`
 - `popcount` (deprecated wrapper): Fix the width mismatch with `cc_popcount` for an `INPUT_WIDTH` that is not a power of two
 
