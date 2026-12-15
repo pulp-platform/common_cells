@@ -4,14 +4,13 @@
 //
 // Thomas Benz <tbenz@ethz.ch>
 
+`include "common_cells/assertions.svh"
 `include "common_cells/registers.svh"
 
-/// Throttles a ready valid handshaked bus. The maximum number of outstanding transfers have to
-/// be set as a compile-time parameter, whereas the number of outstanding transfers can be set
-/// during runtime. This module assumes either in-order processing of the requests or
-/// indistinguishability of the request/responses.
+/// Limit outstanding requests on a ready/valid bus. Responses must be in order or
+/// indistinguishable. Lowering the limit lets outstanding requests drain.
 module cc_stream_throttle #(
-    /// The maximum amount of allowable outstanding requests
+    /// Inclusive upper bound on credit_i. Must be at least one.
     parameter int unsigned MaxNumPending = 1,
     /// The width of the credit counter (*DO NOT OVERWRITE*)
     localparam int unsigned CntWidth = cc_pkg::cnt_width(MaxNumPending),
@@ -22,7 +21,8 @@ module cc_stream_throttle #(
     input  logic clk_i,
     /// Asynchronous reset active low
     input  logic rst_ni,
-    /// Synchronous clear active high
+    /// Synchronously clear the outstanding count. Both endpoints must flush stalled
+    /// and outstanding requests together. No responses to flushed requests may follow.
     input  logic clr_i,
 
     /// Request valid in
@@ -39,7 +39,9 @@ module cc_stream_throttle #(
     /// Response ready in
     input  logic    rsp_ready_i,
 
-    /// Amount of credit (number of outstanding transfers)
+    /// Runtime limit on outstanding requests, from zero to MaxNumPending inclusive.
+    /// Zero blocks new requests. While req_valid_o is stalled, credit_i must remain
+    /// above the outstanding count through the handshake unless clr_i flushes the request.
     input  credit_t credit_i
 );
 
@@ -69,17 +71,20 @@ module cc_stream_throttle #(
         end
     end
 
-    // credit is available if there is room for one more outstanding transfer. A credit of zero
-    // means no outstanding transfers are allowed, so nothing passes.
-    assign credit_available = (credit_i != '0) && (credit_q < credit_i);
-
-    // a request id passed on as valid if the input is valid and we have credit.
+    assign credit_available = credit_q < credit_i;
     assign req_valid_o = req_valid_i & credit_available;
-
-    // a request id passed on as ready if the input is ready and we have credit.
     assign req_ready_o = req_ready_i & credit_available;
 
     // state
     `FFARNC(credit_q, credit_d, clr_i, '0, clk_i, rst_ni)
 
+    `ifndef COMMON_CELLS_ASSERTS_OFF
+    `ASSERT_INIT(max_pending, MaxNumPending > 0, "MaxNumPending must be positive.")
+    if (credit_t'(MaxNumPending) != '1) begin : gen_credit_range
+        `ASSERT(credit_range, credit_i <= credit_t'(MaxNumPending), clk_i, !rst_ni,
+                "credit_i exceeds MaxNumPending.")
+    end
+    `ASSERT(stalled_credit, req_valid_o && !req_ready_i |=> credit_available,
+            clk_i, !rst_ni || clr_i, "Credit withdrawn from a stalled request.")
+    `endif
 endmodule : cc_stream_throttle
