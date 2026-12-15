@@ -144,9 +144,11 @@ sources:
       - test/cc_id_queue_tb.sv
       - test/cc_lfsr_16bit_tb.sv
       - test/cc_passthrough_stream_fifo_tb.sv
+      - test/cc_plru_tree_tb.sv
       - test/cc_popcount_tb.sv
       - test/cc_rr_arb_tree_tb.sv
       - test/cc_stream_downsizer_tb.sv
+      - test/cc_stream_fork_dynamic_tb.sv
       - test/cc_stream_register_tb.sv
       - test/cc_stream_to_mem_tb.sv
       - test/cc_stream_upsizer_tb.sv
@@ -159,6 +161,7 @@ sources:
       - test/cc_clk_int_div_static_tb.sv
       - test/cc_clk_mux_glitch_free_tb.sv
       - test/cc_lossy_valid_to_stream_tb.sv
+      - test/cc_majority_vote_filter_tb.sv
 
   - target: synth_test
     files:
