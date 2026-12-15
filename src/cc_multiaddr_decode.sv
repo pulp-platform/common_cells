@@ -38,15 +38,13 @@
 /// rules' address sets, in order to determine if any address in the input address
 /// doesn't fall in the address set of any rule.
 module cc_multiaddr_decode #(
-  /// Highest index which can happen in a rule.
+  /// Number of output indices.
   parameter int unsigned NoIndices = 32'd1,
   /// Total number of rules.
   parameter int unsigned NoRules   = 32'd1,
   /// Address type inside the rules and to decode.
   parameter type         addr_t    = logic,
-  /// The rule index type `idx_t` can be specified either with the width `IdxWidth`
-  /// or directly with the type `idx_t`. By default, it will use the maximum index
-  /// `NoIndices` to calculate the required width.
+  /// Width of the default `idx_t` for indices 0 through `NoIndices - 1`, at least one bit.
   parameter int unsigned IdxWidth  = cc_pkg::idx_width(NoIndices),
   parameter type         idx_t     = logic [IdxWidth-1:0],
   /// Rule packed struct type.
