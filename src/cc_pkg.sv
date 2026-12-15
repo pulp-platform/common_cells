@@ -50,7 +50,7 @@ package cc_pkg;
 
   /// Count width required to represent all count values from `0` to `max_cnt`, inclusive.
   function automatic int unsigned cnt_width (input int unsigned max_cnt);
-    return idx_width(max_cnt + 1);
+    return max_cnt == 0 ? 32'd1 : unsigned'($clog2(max_cnt + 33'd1));
   endfunction
 
   /// Checks if a value is a power of 2 (and is not 0)
