@@ -142,6 +142,7 @@ sources:
       - test/cc_fifo_tb.sv
       - test/cc_graycode_tb.sv
       - test/cc_id_queue_tb.sv
+      - test/cc_lfsr_16bit_tb.sv
       - test/cc_passthrough_stream_fifo_tb.sv
       - test/cc_popcount_tb.sv
       - test/cc_rr_arb_tree_tb.sv
