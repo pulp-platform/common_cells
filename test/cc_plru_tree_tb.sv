@@ -63,6 +63,7 @@ module cc_plru_tree_case #(
     @(negedge clk);
     used = (index < 0) ? '0 : vector_t'(1) << index;
     clr = clear;
+    if (clear) #1ns check_victim();
     @(posedge clk);
     clock_count++;
     if (clear) begin
@@ -106,10 +107,11 @@ endmodule
 module cc_plru_tree_tb;
   timeunit 1ns;
   timeprecision 1ps;
-  wire [2:0] done;
+  wire [3:0] done;
   cc_plru_tree_case #(.Entries(2)) i_two (.done_o(done[0]));
   cc_plru_tree_case #(.Entries(4)) i_four (.done_o(done[1]));
   cc_plru_tree_case #(.Entries(8)) i_eight (.done_o(done[2]));
+  cc_plru_tree_case #(.Entries(16)) i_sixteen (.done_o(done[3]));
 
   initial begin
     wait (&done);

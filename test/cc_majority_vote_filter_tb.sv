@@ -45,6 +45,7 @@ module cc_majority_vote_filter_case #(
     en = enable;
     clr = clear;
     sample = new_sample;
+    if (clear) #1ns check_vote();
     @(posedge clk);
     if (clear) begin
       history = '{default: 0};

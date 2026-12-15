@@ -45,10 +45,9 @@ module cc_stream_fork_dynamic_case #(
   // Sources keep each VALID and selection stable until its handshake. Sinks
   // assert READY independently and may finish on different clock edges.
   task automatic transaction(mask_t selection, int data_delay, int selection_delay);
-    mask_t delivered, fired, was_stalled;
+    mask_t delivered, fired, expected_valid;
     bit data_done, selection_done;
     delivered = '0;
-    was_stalled = '0;
 
     for (int cycle = 0; cycle < 50; cycle++) begin
       @(negedge clk);
@@ -63,20 +62,17 @@ module cc_stream_fork_dynamic_case #(
       data_done = valid && ready;
       selection_done = sel_valid && sel_ready;
 
-      if ((out_valid & ~selection) != '0)
-        $fatal(1, "%0d sinks: VALID leaked outside selection %b", NumOup, selection);
-      if ((out_valid & delivered) != '0)
-        $fatal(1, "%0d sinks: already-serviced output reasserted VALID", NumOup);
-      if ((out_valid & was_stalled) !== was_stalled)
-        $fatal(1, "%0d sinks: output VALID dropped under backpressure", NumOup);
-      if ((!valid || !sel_valid) && (out_valid != '0 || data_done || selection_done))
-        $fatal(1, "%0d sinks: partial input pair produced a handshake or output", NumOup);
+      expected_valid = (valid && sel_valid) ? selection & ~delivered : '0;
+      if (out_valid !== expected_valid)
+        $fatal(1, "%0d sinks: VALID=%b expected=%b READY=%b",
+               NumOup, out_valid, expected_valid, out_ready);
+      if ((!valid || !sel_valid) && (data_done || selection_done))
+        $fatal(1, "%0d sinks: partial input pair produced a handshake", NumOup);
       if (data_done != selection_done)
         $fatal(1, "%0d sinks: data and selection inputs did not handshake together", NumOup);
 
       delivered |= fired;
       n_delivered += $countones(fired);
-      was_stalled = out_valid & ~out_ready;
       if (delivered != '0 && delivered != selection) n_partial_cycles++;
       if (data_done) begin
         if (delivered !== selection)
