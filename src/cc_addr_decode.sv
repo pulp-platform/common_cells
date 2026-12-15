@@ -28,12 +28,11 @@
 /// The `Napot` parameter allows using naturally-aligned power of two (NAPOT) regions,
 /// using base addresses and masks instead of address ranges to specify rules.
 ///
-/// Assertions: The module checks every time there is a change in the address mapping
-/// if the resulting map is valid. It fatals if `start_addr` is higher than `end_addr` (non-NAPOT
-/// only) or if a mapping targets an index that is outside the number of allowed indices.
-/// It issues warnings if the address regions of any two mappings overlap (non-NAPOT only).
+/// For non-NAPOT rules, the decoder checks address ranges and overlaps.
+/// The caller must supply valid rule indices. The decoder casts each matching
+/// index to `idx_t` without checking its range.
 module cc_addr_decode #(
-  /// Highest index which can happen in a rule.
+  /// Number of indices used to size `idx_t`. For example, four indices span 0 through 3.
   parameter int unsigned NoIndices = 32'd0,
   /// Total number of rules.
   parameter int unsigned NoRules   = 32'd1,
@@ -41,9 +40,7 @@ module cc_addr_decode #(
   parameter type         addr_t    = logic,
   // Whether this is a NAPOT (base and mask) or regular range decoder
   parameter bit          Napot     = 0,
-  /// The output index type `idx_t` can be specified either with the width `IdxWidth`
-  /// or directly with the type `idx_t`. By default, it will use the maximum index
-  /// `NoIndices` to calculate the required width.
+  /// Width of the default `idx_t`. Defaults to one bit when `NoIndices` is zero or one.
   parameter int unsigned IdxWidth  = cc_pkg::idx_width(NoIndices),
   parameter type         idx_t     = logic [IdxWidth-1:0],
   /// Rule packed struct type.

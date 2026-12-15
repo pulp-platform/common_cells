@@ -13,17 +13,15 @@
 
 /// This module wraps `cc_addr_decode_dync` in its naturally-aligned power of two (NAPOT) variant,
 /// alleviating the need to set the `Napot` parameter and using more descriptive `rule_t`
-/// field names. See the `cc_addr_decode`documentation for details.
+/// field names. See the `cc_addr_decode` documentation for details.
 module cc_addr_decode_napot #(
-  /// Highest index which can happen in a rule.
+  /// Number of indices used to size `idx_t`. For example, four indices span 0 through 3.
   parameter int unsigned NoIndices = 32'd0,
   /// Total number of rules.
   parameter int unsigned NoRules   = 32'd1,
   /// Address type inside the rules and to decode.
   parameter type         addr_t    = logic,
-  /// The output index type `idx_t` can be specified either with the width `IdxWidth`
-  /// or directly with the type `idx_t`. By default, it will use the maximum index
-  /// `NoIndices` to calculate the required width.
+  /// Width of the default `idx_t`. Defaults to one bit when `NoIndices` is zero or one.
   parameter int unsigned IdxWidth  = cc_pkg::idx_width(NoIndices),
   parameter type         idx_t     = logic [IdxWidth-1:0],
   /// Rule packed struct type.
@@ -35,7 +33,7 @@ module cc_addr_decode_napot #(
   ///   addr_t       mask;
   /// } rule_t;
   ///
-  ///  - `idx`:   index of the rule, has to be < `NoIndices`.
+  ///  - `idx`:   caller-supplied index returned on a match. The decoder does not check its range.
   ///  - `base`:  base address whose specified bits should match `addr_i`.
   ///  - `mask`:  set for bits which are to be checked to determine a match.
   // verilog_lint: waive typedef-structs-unions
