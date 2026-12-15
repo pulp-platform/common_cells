@@ -10,7 +10,7 @@ cover: mode cover
 depth 20
 
 [engines]
-smtbmc z3
+smtbmc
 
 [script]
 plugin -i slang.so
