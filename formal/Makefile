@@ -45,8 +45,12 @@ fifo.check: fifo.sby ../src/cc_fifo.sv cc_fifo_properties.sv
 #	$(SBY) -f $<
 #	touch $@
 
-counter.check: counter.sby ../src/cc_counter.sv ../src/cc_delta_counter.sv cc_counter_properties.sv
-	$(SBY) -f $<
+counter.check: $(FORMAL_BUILDDIR)/counter.check
+
+$(FORMAL_BUILDDIR)/counter.check: counter.sby ../src/cc_counter.sv ../src/cc_delta_counter.sv \
+		cc_counter_properties.sv ../include/common_cells/registers.svh \
+		../include/common_cells/deprecated/registers.svh | $(FORMAL_BUILDDIR)
+	$(SBY) -f --prefix $(FORMAL_BUILDDIR)/counter $<
 	touch $@
 
 fall_through_register.check: fall_through_register.sby ../src/cc_fall_through_register.sv \

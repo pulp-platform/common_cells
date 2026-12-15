@@ -84,10 +84,14 @@ tests:
           - cc_clk_mux_glitch_free_tb
           - cc_id_queue_tb
           - cc_isochronous_crossing_tb
+          - cc_lfsr_16bit_tb
+          - cc_majority_vote_filter_tb
           - cc_passthrough_stream_fifo_tb
+          - cc_plru_tree_tb
           - cc_popcount_tb
           - cc_rr_arb_tree_tb
           - cc_stream_downsizer_tb
+          - cc_stream_fork_dynamic_tb
           - cc_stream_omega_net_tb
           - cc_stream_register_tb
           - cc_stream_to_mem_tb
@@ -108,4 +112,4 @@ tests:
 formal:
   timeout: 30min
   script:
-    - make -B -C formal cdc_reset_ctrlr_half.check cdc_reset_ctrlr_composed.check
+    - make -B -C formal cdc_reset_ctrlr_half.check cdc_reset_ctrlr_composed.check counter.check

@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Fixed
 - `cc_stream_throttle`: Block all requests when `credit_i` is zero instead of letting every request through
 - `cc_stream_throttle`, `stream_throttle`: Size `credit_i` with `cc_pkg::cnt_width(MaxNumPending)` so `MaxNumPending` is representable when it is a power of two (the port is one bit wider for those values)
+- `cc_lfsr_16bit`: Extend the period from 64,897 to 65,535 cycles, changing the deterministic output sequence
+- `cc_exp_backoff`: Fix the out-of-range part-select for `MaxExp == 1` so the backoff mask saturates at `2**MaxExp-1`
+- `popcount` (deprecated wrapper): Fix the width mismatch with `cc_popcount` for an `INPUT_WIDTH` that is not a power of two
 
 ## 2.0.0-beta.3 - 2026-07-29
 ### Added
