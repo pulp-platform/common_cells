@@ -277,7 +277,7 @@ module cc_clk_int_div #(
       // verilog_lint: waive always-ff-non-blocking
       t_ff1_q = '0; // Intentional blocking assignment! Do not replace!
     end else begin
-      if (t_ff1_en) begin
+      if (t_ff1_en || clear_toggle_flops) begin
         // verilog_lint: waive always-ff-non-blocking
         t_ff1_q = t_ff1_d; // Intentional blocking assignment! Do not replace!
       end
@@ -291,7 +291,7 @@ module cc_clk_int_div #(
       // verilog_lint: waive always-ff-non-blocking
       t_ff2_q = '0; // Intentional blocking assignment! Do not replace!
     end else begin
-      if (t_ff2_en) begin
+      if (t_ff2_en || clear_toggle_flops) begin
         // verilog_lint: waive always-ff-non-blocking
         t_ff2_q = t_ff2_d; // Intentional blocking assignment! Do not replace!
       end
