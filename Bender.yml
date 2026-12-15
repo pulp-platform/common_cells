@@ -79,6 +79,7 @@ sources:
   - src/cc_addr_decode_napot.sv
   - src/cc_edge_propagator.sv
   - src/cc_multiaddr_decode.sv
+  # Only the counting Bloom filter needs the IPX exclusion. Other cells depend on cc_pkg.
   - target: not(all(xilinx,vivado_ipx))
     files:
       - src/cc_cb_filter.sv
