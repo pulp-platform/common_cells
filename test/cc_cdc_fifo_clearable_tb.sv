@@ -608,6 +608,17 @@ module cc_cdc_fifo_clearable_tb;
     run_transfer_check("post-simultaneous-clear transfer", 16, 32'h6000_0000, DstReadyHigh);
 
     if (CLEAR_ON_ASYNC_RESET) begin
+      // Keep checking any word delivered before the destination sees the reset.
+      dst_ready_mode = DstReadyHigh;
+      send_word(32'ha5a5_5a5a);
+      wait_dst_cycles(SYNC_STAGES);
+      src_rst_ni = 1'b0;
+      wait_src_cycles(3);
+      @(negedge src_clk_i);
+      src_rst_ni = 1'b1;
+      wait_clear_done("source reset with a pending word");
+      expected_q.delete();
+
       run_control_event(EventSrcReset, "source asynchronous idle reset");
       run_transfer_check("post-source-reset transfer", 16, 32'h7000_0000, DstReadyHigh);
 
