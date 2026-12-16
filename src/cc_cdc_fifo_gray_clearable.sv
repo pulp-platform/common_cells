@@ -439,7 +439,6 @@ module cc_cdc_fifo_gray_src_clearable #(
     .data_t   ( data_t   ),
     .LogDepth ( LogDepth )
   ) i_src_data (
-    .src_rst_ni,
     .src_clk_i,
     .src_data_i,
     .src_widx_i  ( src_widx     ),
@@ -525,7 +524,6 @@ module cc_cdc_fifo_gray_src_data_clearable #(
   parameter type data_t = logic,
   parameter int unsigned LogDepth = 3
 )(
-  input  logic  src_rst_ni,
   input  logic  src_clk_i,
   input  data_t src_data_i,
   input  logic [LogDepth-1:0] src_widx_i,
@@ -540,7 +538,8 @@ module cc_cdc_fifo_gray_src_data_clearable #(
     data_d[src_widx_i] = src_data_i;
   end
 
-  `FFL(data_q, data_d, src_write_i, '0, src_clk_i, src_rst_ni)
+  // Keep pending data stable until the destination observes the source reset.
+  `FFLNR(data_q, data_d, src_write_i, src_clk_i)
 
   assign async_data_o = data_q;
 
