@@ -11,8 +11,15 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 - Remove `clr_i` connections from `cc_edge_detect` and `cc_sync_wedge`, and `en_i` from `cc_sync_wedge`. The deprecated `sync_wedge` wrapper still accepts `en_i` but ignores it.
+- Split reset-controller and clearable CDC halves (including deprecated `cdc_reset_ctrlr_half`):
+  remove the reset request wires and connect a 3-bit acknowledgment in each direction. Update both
+  halves together. The complete modules retain their ports.
+- `cc_pkg::cdc_clear_seq_phase_e`: Change the phase encoding so that consecutive phases differ in one bit.
+- `cc_cdc_reset_ctrlr`: Acknowledge a phase only after `max(SyncStages, 3)` matching samples, which
+  lengthens the clear sequence.
 
 ### Fixed
+- `cc_cdc_reset_ctrlr`: Keep both sides isolated during clear when a one-sided reset interrupts a clear sequence.
 - `cc_rstgen_bypass`: Avoid an out-of-range select when `NumRegs == 1`.
 - `cc_stream_fifo_optimal_wrap`: Drive `usage_o` low at `Depth == 2`, where the spill register does not report occupancy.
 - `cc_stream_throttle` and deprecated `stream_throttle` now block new requests at zero credit. Previously, zero allowed unlimited requests.

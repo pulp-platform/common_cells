@@ -25,7 +25,7 @@ abc pdr
 
 [script]
 plugin -i slang.so
-read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch -DCC_CDC_RESET_CTRLR_ASSUME_REMOTE_PHASE --top cc_cdc_reset_ctrlr_half -F ../../cdc_reset_ctrlr.flist
+read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_half -F ../../cdc_reset_ctrlr.flist
 prep -top cc_cdc_reset_ctrlr_half
 async2sync
 dffunmap
