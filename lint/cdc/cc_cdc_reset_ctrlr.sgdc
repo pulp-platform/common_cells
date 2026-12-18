@@ -1,0 +1,11 @@
+current_design cc_cdc_reset_ctrlr
+  clock -name a_clk_i -domain a
+  clock -name b_clk_i -domain b
+  reset -name a_rst_ni -value 0
+  reset -name b_rst_ni -value 0
+  input -name a_clear_i -clock a_clk_i
+  input -name a_clear_ack_i -clock a_clk_i
+  input -name a_isolate_ack_i -clock a_clk_i
+  input -name b_clear_i -clock b_clk_i
+  input -name b_clear_ack_i -clock b_clk_i
+  input -name b_isolate_ack_i -clock b_clk_i
