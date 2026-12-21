@@ -35,13 +35,13 @@ module cc_isochronous_crossing_tb #(
   mailbox #(payload_t) data_mbx = new();
 
   cc_stream_dv #(
-    .payload_t (payload_t)
+    .data_t (payload_t)
   ) dut_in (
     .clk_i (src_clk)
   );
 
   cc_stream_dv #(
-    .payload_t (payload_t)
+    .data_t (payload_t)
   ) dut_out (
     .clk_i (dst_clk)
   );

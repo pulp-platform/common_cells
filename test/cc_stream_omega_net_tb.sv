@@ -10,7 +10,7 @@
 
 // Author: Wolfgang Roenninger <wroennin@ethz.ch>
 
-/// Testbench for the module `cc_stream_xbar`.
+/// Testbench for the module `cc_stream_omega_net`.
 module cc_stream_omega_net_tb #(
   /// Number of requests per input.
   parameter int unsigned NumReq      = 32'd20000,
@@ -70,7 +70,7 @@ module cc_stream_omega_net_tb #(
   sel_t     [DutNumInp-1:0] out_sel;
   for (genvar i = 0; i < DutNumInp; i++) begin : gen_inp
     cc_stream_dv #(
-      .payload_t (payload_t)
+      .data_t (payload_t)
     ) dut_in (
       .clk_i (clk)
     );
@@ -108,7 +108,7 @@ module cc_stream_omega_net_tb #(
   idx_t     [DutNumOut-1:0] out_idx;
   for (genvar j = 0; j < DutNumOut; j++) begin : gen_out
     cc_stream_dv #(
-      .payload_t (payload_t)
+      .data_t (payload_t)
     ) dut_out (
       .clk_i (clk)
     );
@@ -148,7 +148,7 @@ module cc_stream_omega_net_tb #(
   cc_stream_omega_net #(
     .NumInp       ( DutNumInp   ),
     .NumOut       ( DutNumOut   ),
-    .payload_t    ( payload_t   ),
+    .data_t       ( payload_t   ),
     .SpillReg     ( DutSpillReg ),
     .Radix        ( DutRadix    ),
     .ExtPrio      ( 1'b0        ),

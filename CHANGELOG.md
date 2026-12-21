@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ### Changed
 - Remove `clr_i` connections from `cc_edge_detect` and `cc_sync_wedge`, and `en_i` from `cc_sync_wedge`. The deprecated `sync_wedge` wrapper still accepts `en_i` but ignores it.
+- Rename `payload_t` to `data_t` in `cc_stream_delay`, `cc_stream_xbar`, `cc_stream_omega_net`, and `cc_stream_dv`. In `cc_stream_delay`, also rename `payload_i` and `payload_o` to `data_i` and `data_o`. The deprecated wrappers retain their original interfaces.
 
 ### Fixed
 - `cc_rstgen_bypass`: Avoid an out-of-range select when `NumRegs == 1`.

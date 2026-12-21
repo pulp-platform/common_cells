@@ -59,7 +59,7 @@ module cc_clk_int_div_tb;
   ) stream_driver_t;
 
   cc_stream_dv #(
-    .payload_t (payload_t)
+    .data_t (payload_t)
   ) dut_in (
     .clk_i (clk)
   );

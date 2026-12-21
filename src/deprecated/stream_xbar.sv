@@ -44,7 +44,7 @@ module stream_xbar #(
     .NumInp      ( NumInp      ),
     .NumOut      ( NumOut      ),
     .DataWidth   ( DataWidth   ),
-    .payload_t   ( payload_t   ),
+    .data_t      ( payload_t   ),
     .OutSpillReg ( OutSpillReg ),
     .ExtPrio     ( ExtPrio     ),
     .AxiVldRdy   ( AxiVldRdy   ),
