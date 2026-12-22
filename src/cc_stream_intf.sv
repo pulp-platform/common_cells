@@ -13,16 +13,16 @@
 
 `include "common_cells/assertions.svh"
 
-/// A stream interface with custom payload of type `payload_t`.
+/// A stream interface with custom payload of type `data_t`.
 /// Handshaking rules as defined in the AXI standard.
 interface cc_stream_dv #(
   /// Custom payload type.
-  parameter type payload_t = logic
+  parameter type data_t = logic
 )(
   /// Interface clock.
   input logic clk_i
 );
-  payload_t data;
+  data_t data;
   logic valid;
   logic ready;
 

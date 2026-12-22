@@ -27,16 +27,16 @@ module stream_delay #(
   cc_stream_delay #(
     .StallRandom ( StallRandom ),
     .FixedDelay  ( FixedDelay  ),
-    .payload_t   ( payload_t   ),
+    .data_t      ( payload_t   ),
     .Seed        ( Seed        )
   ) i_cc_stream_delay (
     .clk_i     ( clk_i     ),
     .rst_ni    ( rst_ni    ),
     .clr_i     ( 1'b0      ),
-    .payload_i ( payload_i ),
+    .data_i    ( payload_i ),
     .ready_o   ( ready_o   ),
     .valid_i   ( valid_i   ),
-    .payload_o ( payload_o ),
+    .data_o    ( payload_o ),
     .ready_i   ( ready_i   ),
     .valid_o   ( valid_o   )
   );

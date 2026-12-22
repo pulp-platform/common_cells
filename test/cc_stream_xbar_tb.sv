@@ -68,7 +68,7 @@ module cc_stream_xbar_tb #(
   sel_t     [NumInp-1:0] out_sel;
   for (genvar i = 0; i < NumInp; i++) begin : gen_inp
     cc_stream_dv #(
-      .payload_t (payload_t)
+      .data_t (payload_t)
     ) dut_in (
       .clk_i (clk)
     );
@@ -106,7 +106,7 @@ module cc_stream_xbar_tb #(
   idx_t     [NumOut-1:0] out_idx;
   for (genvar j = 0; j < NumOut; j++) begin : gen_out
     cc_stream_dv #(
-      .payload_t (payload_t)
+      .data_t (payload_t)
     ) dut_out (
       .clk_i (clk)
     );
@@ -146,7 +146,7 @@ module cc_stream_xbar_tb #(
   cc_stream_xbar #(
     .NumInp       ( NumInp    ),
     .NumOut       ( NumOut    ),
-    .payload_t    ( payload_t ),
+    .data_t       ( payload_t ),
     .OutSpillReg  ( SpillReg  ),
     .ExtPrio      ( 1'b0      ),
     .AxiVldRdy    ( 1'b1      ),

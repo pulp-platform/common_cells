@@ -16,18 +16,18 @@
 module cc_stream_delay #(
     parameter bit          StallRandom = 0,
     parameter int unsigned FixedDelay  = 1,
-    parameter type         payload_t   = logic,
+    parameter type         data_t      = logic,
     parameter logic [15:0] Seed        = '0
 )(
     input  logic     clk_i,  // Clock
     input  logic     rst_ni, // Asynchronous reset active low
     input  logic     clr_i,  // Synchronous clear active high
 
-    input  payload_t payload_i,
+    input  data_t    data_i,
     output logic     ready_o,
     input  logic     valid_i,
 
-    output payload_t payload_o,
+    output data_t    data_o,
     input  logic     ready_i,
     output logic     valid_o
 );
@@ -35,7 +35,7 @@ module cc_stream_delay #(
     if (FixedDelay == 0 && !StallRandom) begin : gen_pass_through
         assign ready_o = ready_i;
         assign valid_o = valid_i;
-        assign payload_o = payload_i;
+        assign data_o = data_i;
     end else begin : gen_delay
 
         localparam int unsigned CounterBits = 32;
@@ -52,7 +52,7 @@ module cc_stream_delay #(
 
         logic [CounterBits-1:0] counter_load;
 
-        assign payload_o = payload_i;
+        assign data_o = data_i;
 
         always_comb begin
             state_d = state_q;

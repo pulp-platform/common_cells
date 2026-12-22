@@ -24,12 +24,12 @@ package cc_test_pkg;
     parameter time TT = 8ns
   );
     virtual cc_stream_dv #(
-      .payload_t (payload_t)
+      .data_t (payload_t)
     ) stream;
 
     function new (
       virtual cc_stream_dv #(
-        .payload_t (payload_t)
+        .data_t (payload_t)
       ) stream
     );
       this.stream = stream;

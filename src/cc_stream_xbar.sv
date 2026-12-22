@@ -20,10 +20,10 @@ module cc_stream_xbar #(
   parameter int unsigned NumInp      = 32'd1,
   /// Number of outputs from the crossbar (`> 0`).
   parameter int unsigned NumOut      = 32'd1,
-  /// Data width of the stream. Can be overwritten by defining the type parameter `payload_t`.
+  /// Data width of the stream. Can be overwritten by defining the type parameter `data_t`.
   parameter int unsigned DataWidth   = 32'd1,
   /// Payload type of the data ports, only usage of parameter `DataWidth`.
-  parameter type         payload_t   = logic [DataWidth-1:0],
+  parameter type         data_t      = logic [DataWidth-1:0],
   /// Adds a spill register stage at each output.
   parameter bit          OutSpillReg = 1'b0,
   /// Use external priority for the individual `cc_rr_arb_trees`.
@@ -38,7 +38,7 @@ module cc_stream_xbar #(
   /// If `AxiVldReady` is 1, which bits of the payload to check for stability on valid inputs.
   /// In some cases, we may want to allow parts of the payload to change depending on the value of
   /// other parts (e.g. write data in read requests), requiring more nuanced external assertions.
-  parameter payload_t    AxiVldMask  = '1,
+  parameter data_t       AxiVldMask  = '1,
   /// Derived parameter, do **not** overwrite!
   ///
   /// Width of the output selection signal.
@@ -72,7 +72,7 @@ module cc_stream_xbar #(
   input  idx_inp_t [NumOut-1:0] rr_i,
   /// Input data ports.
   /// Has to be stable as long as `valid_i` is asserted when parameter `AxiVldRdy` is set.
-  input  payload_t [NumInp-1:0] data_i,
+  input  data_t    [NumInp-1:0] data_i,
   /// Selection of the output port where the data should be routed.
   /// Has to be stable as long as `valid_i` is asserted and parameter `AxiVldRdy` is set.
   input  sel_oup_t [NumInp-1:0] sel_i,
@@ -81,7 +81,7 @@ module cc_stream_xbar #(
   /// Input is ready to accept data.
   output logic     [NumInp-1:0] ready_o,
   /// Output data ports. Valid if `valid_o = 1`
-  output payload_t [NumOut-1:0] data_o,
+  output data_t    [NumOut-1:0] data_o,
   /// Index of the input port where data came from.
   output idx_inp_t [NumOut-1:0] idx_o,
   /// Output is valid.
@@ -90,14 +90,14 @@ module cc_stream_xbar #(
   input  logic     [NumOut-1:0] ready_i
 );
   typedef struct packed {
-    payload_t data;
+    data_t    data;
     idx_inp_t idx;
   } spill_data_t;
 
   logic     [NumInp-1:0][NumOut-1:0] inp_valid;
   logic     [NumInp-1:0][NumOut-1:0] inp_ready;
 
-  payload_t [NumOut-1:0][NumInp-1:0] out_data;
+  data_t    [NumOut-1:0][NumInp-1:0] out_data;
   logic     [NumOut-1:0][NumInp-1:0] out_valid;
   logic     [NumOut-1:0][NumInp-1:0] out_ready;
 
@@ -130,7 +130,7 @@ module cc_stream_xbar #(
 
     cc_rr_arb_tree #(
       .NumIn     ( NumInp    ),
-      .data_t    ( payload_t ),
+      .data_t    ( data_t    ),
       .ExtPrio   ( ExtPrio   ),
       .AxiVldRdy ( AxiVldRdy ),
       .LockIn    ( LockIn    )

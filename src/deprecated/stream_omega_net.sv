@@ -46,7 +46,7 @@ module stream_omega_net #(
     .NumOut    ( NumOut    ),
     .Radix     ( Radix     ),
     .DataWidth ( DataWidth ),
-    .payload_t ( payload_t ),
+    .data_t    ( payload_t ),
     .SpillReg  ( SpillReg  ),
     .ExtPrio   ( ExtPrio   ),
     .AxiVldRdy ( AxiVldRdy ),

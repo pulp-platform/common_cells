@@ -25,10 +25,10 @@ module cc_stream_omega_net #(
   /// Radix of the individual switch points of the network.
   /// Currently supported are `32'd2` and `32'd4`.
   parameter int unsigned Radix       = 32'd2,
-  /// Data width of the stream. Can be overwritten by defining the type parameter `payload_t`.
+  /// Data width of the stream. Can be overwritten by defining the type parameter `data_t`.
   parameter int unsigned DataWidth   = 32'd1,
   /// Payload type of the data ports, only usage of parameter `DataWidth`.
-  parameter type         payload_t   = logic [DataWidth-1:0],
+  parameter type         data_t      = logic [DataWidth-1:0],
   /// Adds a spill register stage at each output.
   parameter bit          SpillReg = 1'b0,
   /// Use external priority for the individual `rr_arb_trees`.
@@ -43,7 +43,7 @@ module cc_stream_omega_net #(
   /// If `AxiVldReady` is 1, which bits of the payload to check for stability on valid inputs.
   /// In some cases, we may want to allow parts of the payload to change depending on the value of
   /// other parts (e.g. write data in read requests), requiring more nuanced external assertions.
-  parameter payload_t    AxiVldMask  = '1,
+  parameter data_t       AxiVldMask  = '1,
   /// Derived parameter, do **not** overwrite!
   ///
   /// Width of the output selection signal.
@@ -77,7 +77,7 @@ module cc_stream_omega_net #(
   input  idx_inp_t [NumOut-1:0] rr_i,
   /// Input data ports.
   /// Has to be stable as long as `valid_i` is asserted when parameter `AxiVldRdy` is set.
-  input  payload_t [NumInp-1:0] data_i,
+  input  data_t    [NumInp-1:0] data_i,
   /// Selection of the output port where the data should be routed.
   /// Has to be stable as long as `valid_i` is asserted and parameter `AxiVldRdy` is set.
   input  sel_oup_t [NumInp-1:0] sel_i,
@@ -86,7 +86,7 @@ module cc_stream_omega_net #(
   /// Input is ready to accept data.
   output logic     [NumInp-1:0] ready_o,
   /// Output data ports. Valid if `valid_o = 1`
-  output payload_t [NumOut-1:0] data_o,
+  output data_t    [NumOut-1:0] data_o,
   /// Index of the input port where data came from.
   output idx_inp_t [NumOut-1:0] idx_o,
   /// Output is valid.
@@ -100,7 +100,7 @@ module cc_stream_omega_net #(
     cc_stream_xbar #(
       .NumInp      ( NumInp    ),
       .NumOut      ( NumOut    ),
-      .payload_t   ( payload_t ),
+      .data_t      ( data_t    ),
       .OutSpillReg ( SpillReg  ),
       .ExtPrio     ( ExtPrio   ),
       .AxiVldRdy   ( AxiVldRdy ),
@@ -157,7 +157,7 @@ module cc_stream_omega_net #(
     // Define the payload which should be routed through the network.
     typedef struct packed {
       sel_dst_t sel_oup; // Selection of output, where it should be routed
-      payload_t payload; // External payload data
+      data_t    payload; // External payload data
       idx_inp_t idx_inp; // Index of the input of this packet
     } omega_data_t;
 
@@ -224,7 +224,7 @@ module cc_stream_omega_net #(
         cc_stream_xbar #(
           .NumInp      ( Radix        ),
           .NumOut      ( Radix        ),
-          .payload_t   ( omega_data_t ),
+          .data_t      ( omega_data_t ),
           .OutSpillReg ( SpillReg     ),
           .ExtPrio     ( 1'b0         ),
           .AxiVldRdy   ( AxiVldRdy    ),
