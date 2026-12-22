@@ -17,6 +17,7 @@
 
 [options]
 mode prove
+multiclock on
 depth 48
 
 [engines]
@@ -26,5 +27,3 @@ abc pdr
 plugin -i slang.so
 read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_composed_harness -F ../../cdc_reset_ctrlr.flist
 prep -top cc_cdc_reset_ctrlr_composed_harness
-async2sync
-dffunmap

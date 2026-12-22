@@ -147,11 +147,12 @@ package cc_pkg;
   // CDC reset controller
   //--------------------------------------------------------------------------
 
-  typedef enum logic[1:0] {
-    CDC_CLEAR_PHASE_IDLE,
-    CDC_CLEAR_PHASE_ISOLATE,
-    CDC_CLEAR_PHASE_CLEAR,
-    CDC_CLEAR_PHASE_POST_CLEAR
+  // Consecutive phases differ in one bit.
+  typedef enum logic [1:0] {
+    CDC_CLEAR_PHASE_ISOLATE    = 2'b00,
+    CDC_CLEAR_PHASE_CLEAR      = 2'b01,
+    CDC_CLEAR_PHASE_POST_CLEAR = 2'b11,
+    CDC_CLEAR_PHASE_IDLE       = 2'b10
   } cdc_clear_seq_phase_e;
 
 endpackage
