@@ -66,6 +66,12 @@ call_vsim reset_message \
   -gSEND_RESET_MSG=1 \
   -gNUM_RANDOM_TRANSFERS=80
 
+call_vsim coupled_reset_message \
+  -gSEED=6 \
+  -gDECOUPLED=0 \
+  -gSEND_RESET_MSG=1 \
+  -gNUM_RANDOM_TRANSFERS=80
+
 call_vsim src_fast \
   -gSEED=4 \
   -gNUM_RANDOM_TRANSFERS=100 \

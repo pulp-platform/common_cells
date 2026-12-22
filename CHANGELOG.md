@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 - Remove `clr_i` connections from `cc_edge_detect` and `cc_sync_wedge`, and `en_i` from `cc_sync_wedge`. The deprecated `sync_wedge` wrapper still accepts `en_i` but ignores it.
 
 ### Fixed
+- `cc_cdc_4phase`: Keep the reset message and the first transfer after reset separate when `SendResetMsg` is set. Previously, either could be lost.
 - `cc_rstgen_bypass`: Avoid an out-of-range select when `NumRegs == 1`.
 - `cc_stream_fifo_optimal_wrap`: Drive `usage_o` low at `Depth == 2`, where the spill register does not report occupancy.
 - `cc_stream_throttle` and deprecated `stream_throttle` now block new requests at zero credit. Previously, zero allowed unlimited requests.

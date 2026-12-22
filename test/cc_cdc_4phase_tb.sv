@@ -243,8 +243,8 @@ module cc_cdc_4phase_tb;
     if (SEND_RESET_MSG) begin
       dst_ready_mode = DstReadyHigh;
       fork
-        wait_src_cycles(SYNC_STAGES + 4);
-        wait_dst_cycles(SYNC_STAGES + 4);
+        wait_src_cycles(2 * SYNC_STAGES + 6);
+        wait_dst_cycles(2 * SYNC_STAGES + 6);
       join
       dst_ready_mode = DstReadyLow;
       wait_dst_cycles(2);
@@ -355,12 +355,13 @@ module cc_cdc_4phase_tb;
     run_transfer_check({test_name, " recovery transfer"}, 8, post_base, DstReadyHigh);
   endtask
 
-  task automatic run_source_reset_message_check;
+  task automatic run_source_reset_message_check(input int unsigned reset_cycles,
+                                                input logic [31:0] post_data);
     if (!SEND_RESET_MSG) begin
       return;
     end
 
-    $display("%m: source reset message");
+    $display("%m: source reset message, reset_cycles=%0d", reset_cycles);
     dst_ready_mode = DstReadyHigh;
     wait_scoreboard_empty("pre-source-reset-message");
     wait_source_available("pre-source-reset-message");
@@ -370,12 +371,11 @@ module cc_cdc_4phase_tb;
 
     #(tck_src / 3);
     src_rst_ni = 1'b0;
-    fork
-      wait_src_cycles(SYNC_STAGES + 6);
-      wait_dst_cycles(SYNC_STAGES + 6);
-    join
+    wait_src_cycles(reset_cycles);
     src_rst_ni = 1'b1;
 
+    // The first transfer must neither replace nor complete with the reset message.
+    send_word(post_data);
     wait_scoreboard_empty("source reset message");
     wait_source_available("source reset message");
     dst_ready_mode = DstReadyLow;
@@ -395,7 +395,9 @@ module cc_cdc_4phase_tb;
 
     reset_both_domains();
 
-    run_source_reset_message_check();
+    run_source_reset_message_check(1, 32'h0100_0000);
+    // Hold the reset until the destination has acknowledged the reset message.
+    run_source_reset_message_check(50, 32'h0200_0000);
     run_transfer_check("basic fixed-ready transfer", 32, 32'h1000_0000, DstReadyHigh);
     run_backpressure_check("destination backpressure", 32'h2000_0001, 32'h2000_1000);
     run_transfer_check("randomized ready transfer", NUM_RANDOM_TRANSFERS, 32'h3000_0000,

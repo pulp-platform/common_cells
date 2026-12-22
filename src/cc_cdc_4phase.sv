@@ -15,6 +15,10 @@
 /// CDC, it doesn't suffer from the same issues during one sided resets since
 /// the IDLE state doesn't alternate with every transaction.
 ///
+/// CONSTRAINT: Only reset one side alone while no handshake is in progress.
+/// Otherwise the item in flight can be lost, corrupted or delivered twice, and
+/// the ResetMsg can be lost. Use a clearable CDC if this cannot be guaranteed.
+///
 /// Parameters: data_t - The type of the data to transmit through the CDC.
 ///
 /// Decoupled - If decoupled is disabled, the 4phase cdc will not consume the
@@ -128,6 +132,9 @@ module cc_cdc_4phase_src #(
 
   typedef enum logic[1:0] {IDLE, WAIT_ACK_ASSERT, WAIT_ACK_DEASSERT} state_e;
   state_e state_d, state_q;
+  // The current handshake carries the reset message and must not complete a source item.
+  logic reset_msg_pending_q;
+  localparam state_e StateResetValue = SendResetMsg ? WAIT_ACK_ASSERT : IDLE;
   localparam logic ReqSrcResetValue = SendResetMsg ? 1'b1 : 1'b0;
   localparam data_t DataSrcResetValue = SendResetMsg ? ResetMsg : data_t'('0);
 
@@ -153,7 +160,7 @@ module cc_cdc_4phase_src #(
         ready_o = Decoupled;
       end
       WAIT_ACK_DEASSERT: begin
-        ready_o = !Decoupled && (ack_synced == 1'b0);
+        ready_o = !Decoupled && !reset_msg_pending_q && (ack_synced == 1'b0);
       end
       default: begin
         ready_o = 1'b0;
@@ -193,7 +200,9 @@ module cc_cdc_4phase_src #(
     endcase
   end
 
-  `FF(state_q, state_d, IDLE, clk_i, rst_ni)
+  `FF(state_q, state_d, StateResetValue, clk_i, rst_ni)
+  `FFL(reset_msg_pending_q, 1'b0, (state_q == WAIT_ACK_DEASSERT) && !ack_synced, SendResetMsg,
+       clk_i, rst_ni)
 
   // Sample the data and the request signal to filter combinational glitches
   `FF(req_src_q,  req_src_d,  ReqSrcResetValue,  clk_i, rst_ni)
