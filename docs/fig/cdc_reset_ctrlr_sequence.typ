@@ -1,7 +1,6 @@
 #import "@local/rtlfig:0.1.0": *
 
-// One clear sequence of cc_cdc_reset_ctrlr: the initiator FSM in its clock and the answer of
-// the receiver in the other clock, time runs downwards
+// Read down for one clear sequence across the initiator and receiver clocks.
 #let (xw, xa, xb, xe) = (4, 122, 172, 254)
 #let (ci, cr) = (60, 220)
 #let rows = (

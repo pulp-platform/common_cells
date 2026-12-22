@@ -38,7 +38,7 @@ module cc_cdc_reset_ctrlr_half_properties
   localparam logic [2:0] AckIsolate   = 3'b001;
   localparam logic [2:0] AckClear     = 3'b010;
   localparam logic [2:0] AckPostClear = 3'b100;
-  // The receiver acknowledges a phase after this many matching samples.
+  // The reset phase starts stable. A new phase needs this many matching samples.
   localparam int unsigned StableSamples = (SYNC_STAGES > 3) ? SYNC_STAGES : 3;
 
   logic init_q = 1'b0;
@@ -92,7 +92,7 @@ module cc_cdc_reset_ctrlr_half_properties
 
   always_ff @(posedge clk_i) begin
     if (rst_ni && past_valid_q) begin
-      // Ignore a transient or stale code even if it matches an active phase.
+      // A transient phase can trigger isolation or clear, but must not be acknowledged.
       if (!$past(remote_stable)) begin
         assert (async_ack_o == '0);
       end else begin

@@ -147,7 +147,7 @@ package cc_pkg;
   // CDC reset controller
   //--------------------------------------------------------------------------
 
-  // Consecutive phases differ in one bit.
+  // Normal phase transitions change one bit. Reset can change both.
   typedef enum logic [1:0] {
     CDC_CLEAR_PHASE_ISOLATE    = 2'b00,
     CDC_CLEAR_PHASE_CLEAR      = 2'b01,

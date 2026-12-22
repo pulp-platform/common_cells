@@ -67,7 +67,7 @@
     wire("a-s-ack.q", "a-init.ack", kind: "vec", arrow: true)
     wire("a-s-ph.q", "a-stab.in", kind: "vec")
     wire("a-stab.out", "a-recv.phase", kind: "vec", arrow: true)
-    // Isolation starts with the first remote phase sample and ends with a stable one
+    // A non-IDLE sample isolates immediately. Release requires local IDLE and stable remote IDLE.
     dot((114, y-ba-phase))
     wire((114, y-ba-phase), (114, 76), "a-dec.remote", kind: "vec", arrow: true)
     note((99, 76), "assert", anchor: "south")

@@ -55,16 +55,17 @@
 //
 // How this Module Works
 //
-// Each side can initiate a clear with clear_i or, if ClearOnAsyncReset is set,
-// by asserting rst_ni low. Reset drives the phase directly to ISOLATE even
-// when the local clock is stopped. Each side also responds independently to
-// the other side's phase. Either sequence can keep the CDC isolated or clear it.
+// Either side can start a clear with clear_i. With ClearOnAsyncReset, asserting
+// rst_ni drives the local phase to ISOLATE even when the clock is stopped.
+// Each side responds independently to the other side's phase. Either sequence
+// can keep the CDC isolated or clear it.
 //
 // The initiator holds each non-idle phase until the receiver acknowledges it.
-// The receiver acknowledges a phase after max(SyncStages, 3) matching samples.
-// The initiator waits for two consecutive ISOLATE acknowledgments before
-// clearing. POST_CLEAR keeps both sides isolated while the clear propagates
-// through the protected CDC. Only a stable IDLE releases isolation.
+// The receiver treats the reset phase as stable. A new phase requires
+// max(SyncStages, 3) matching samples before acknowledgment.
+// The initiator requires two consecutive samples of both local and remote
+// ISOLATE acknowledgments before clearing. POST_CLEAR keeps both sides isolated
+// while the clear propagates. Release requires local IDLE and stable remote IDLE.
 //
 // How to Use the Module
 //

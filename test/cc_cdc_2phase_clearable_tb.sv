@@ -1086,7 +1086,7 @@ module cc_cdc_reset_ctrlr_half_monitor
 
   import cc_cdc_2phase_clearable_tb_monitor_pkg::report_monitor_error;
 
-  // The receiver acknowledges a phase after this many matching samples.
+  // The reset phase starts stable. A new phase needs this many matching samples.
   localparam int unsigned StableSamples = (SyncStages > 3) ? SyncStages : 3;
 
   // Length of the run of equal samples that ends with previous_phase.
