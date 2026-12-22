@@ -374,7 +374,7 @@ module cc_cdc_4phase_tb;
     wait_src_cycles(reset_cycles);
     src_rst_ni = 1'b1;
 
-    // The first transfer must neither replace nor complete with the reset message.
+    // The first item must neither overwrite ResetMsg nor complete on its acknowledgment.
     send_word(post_data);
     wait_scoreboard_empty("source reset message");
     wait_source_available("source reset message");
@@ -396,7 +396,7 @@ module cc_cdc_4phase_tb;
     reset_both_domains();
 
     run_source_reset_message_check(1, 32'h0100_0000);
-    // Hold the reset until the destination has acknowledged the reset message.
+    // Give the destination time to acknowledge ResetMsg during source reset.
     run_source_reset_message_check(50, 32'h0200_0000);
     run_transfer_check("basic fixed-ready transfer", 32, 32'h1000_0000, DstReadyHigh);
     run_backpressure_check("destination backpressure", 32'h2000_0001, 32'h2000_1000);

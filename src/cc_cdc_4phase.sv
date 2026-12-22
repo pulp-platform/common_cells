@@ -132,7 +132,7 @@ module cc_cdc_4phase_src #(
 
   typedef enum logic[1:0] {IDLE, WAIT_ACK_ASSERT, WAIT_ACK_DEASSERT} state_e;
   state_e state_d, state_q;
-  // The current handshake carries the reset message and must not complete a source item.
+  // In coupled mode, acknowledging ResetMsg must not complete the first source transfer.
   logic reset_msg_pending_q;
   localparam state_e StateResetValue = SendResetMsg ? WAIT_ACK_ASSERT : IDLE;
   localparam logic ReqSrcResetValue = SendResetMsg ? 1'b1 : 1'b0;
