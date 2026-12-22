@@ -44,8 +44,8 @@ module cc_cdc_4phase_tb;
     DstReadyRandom
   } dst_ready_mode_e;
 
-  time tck_src = TCK_SRC_PS * 1ps;
-  time tck_dst = TCK_DST_PS * 1ps;
+  realtime tck_src = TCK_SRC_PS * 1ps;
+  realtime tck_dst = TCK_DST_PS * 1ps;
 
   logic        src_rst_ni = 1'b1;
   logic        src_clk_i = 1'b0;
