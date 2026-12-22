@@ -12,10 +12,10 @@
 // Authors:
 // - Philippe Sauter <phsauter@iis.ee.ethz.ch>
 //
-// Description: Clearable Two-Phase CDC Delivery Properties
+// Description: Clearable Two-Phase CDC At-Most-Once Delivery Properties
 // Offer a single item and prove that resets and clears never deliver it twice.
 
-module cc_cdc_2phase_clearable_delivery_harness #(
+module cc_cdc_2phase_clearable_at_most_once_harness #(
   parameter int unsigned SyncStages        = 3,
   parameter bit          ClearOnAsyncReset = 1'b1
 )(
