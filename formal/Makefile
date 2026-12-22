@@ -24,6 +24,8 @@ RM	?= rm -rf
 
 FORMAL_BUILDDIR ?= build
 FORMAL_FLIST := $(FORMAL_BUILDDIR)/cdc_reset_ctrlr.flist
+CDC_RESET_CTRLR_SRCS := ../src/cc_pkg.sv ../src/cc_cdc_reset_ctrlr.sv ../src/cc_cdc_2phase_clearable.sv \
+	../include/common_cells/registers.svh
 
 all: fifo.check counter.check fall_through_register.check lzc.check \
 	cdc_reset_ctrlr_half.check cdc_reset_ctrlr_composed.check heaviside.check \
@@ -32,8 +34,8 @@ all: fifo.check counter.check fall_through_register.check lzc.check \
 $(FORMAL_BUILDDIR):
 	mkdir -p $@
 
-$(FORMAL_FLIST): ../Bender.yml ../Bender.lock cc_cdc_reset_ctrlr_half_properties.sv \
-		cc_cdc_reset_ctrlr_properties.sv | $(FORMAL_BUILDDIR)
+$(FORMAL_FLIST): ../Bender.yml ../Bender.lock cc_cdc_2phase_clearable_properties.sv \
+		cc_cdc_reset_ctrlr_half_properties.sv cc_cdc_reset_ctrlr_properties.sv | $(FORMAL_BUILDDIR)
 	cd .. && $(BENDER) checkout
 	cd .. && $(BENDER) script flist-plus -t formal > formal/$@
 
@@ -67,14 +69,16 @@ $(FORMAL_BUILDDIR)/lzc.check: lzc.sby ../src/cc_pkg.sv ../src/cc_lzc.sv \
 
 cdc_reset_ctrlr_half.check: $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_half.check
 
-$(FORMAL_BUILDDIR)/cdc_reset_ctrlr_half.check: cdc_reset_ctrlr_half.sby $(FORMAL_FLIST) | \
+$(FORMAL_BUILDDIR)/cdc_reset_ctrlr_half.check: cdc_reset_ctrlr_half.sby $(FORMAL_FLIST) \
+				$(CDC_RESET_CTRLR_SRCS) | \
 				$(FORMAL_BUILDDIR)
 	$(SBY) -f -d $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_half $<
 	touch $@
 
 cdc_reset_ctrlr_composed.check: $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_composed.check
 
-$(FORMAL_BUILDDIR)/cdc_reset_ctrlr_composed.check: cdc_reset_ctrlr_composed.sby $(FORMAL_FLIST) | \
+$(FORMAL_BUILDDIR)/cdc_reset_ctrlr_composed.check: cdc_reset_ctrlr_composed.sby $(FORMAL_FLIST) \
+				$(CDC_RESET_CTRLR_SRCS) | \
 				$(FORMAL_BUILDDIR)
 	$(SBY) -f -d $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_composed $<
 	touch $@
@@ -97,8 +101,18 @@ $(FORMAL_BUILDDIR)/ecc.check: ecc.sby ../src/cc_pkg.sv ../src/cc_ecc_encode.sv \
 	$(SBY) -f -d $(FORMAL_BUILDDIR)/ecc_cover $< cover
 	touch $@
 
+# The deep reset-controller proofs take hours and are deliberately not part of `all`;
+# run one with `sby -f --prefix build/cdc_reset_ctrlr_deep cdc_reset_ctrlr_deep.sby <task>`.
+cdc_reset_ctrlr_deep.check: $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_deep.check
+
+$(FORMAL_BUILDDIR)/cdc_reset_ctrlr_deep.check: cdc_reset_ctrlr_deep.sby $(FORMAL_FLIST) \
+				$(CDC_RESET_CTRLR_SRCS) | \
+				$(FORMAL_BUILDDIR)
+	$(SBY) -f --prefix $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_deep $<
+	touch $@
+
 .PHONY: all clean fifo.check counter.check fall_through_register.check lzc.check cdc_reset_ctrlr_half.check \
-	cdc_reset_ctrlr_composed.check heaviside.check ecc.check
+	cdc_reset_ctrlr_composed.check cdc_reset_ctrlr_deep.check heaviside.check ecc.check
 clean:
 	$(RM) $(FORMAL_BUILDDIR)
 	$(RM) fifo.check fifo/
