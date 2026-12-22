@@ -1,0 +1,54 @@
+# Copyright 2026 ETH Zurich and University of Bologna.
+#
+# Copyright and related rights are licensed under the Solderpad Hardware
+# License, Version 0.51 (the "License"); you may not use this file except in
+# compliance with the License. You may obtain a copy of the License at
+# http://solderpad.org/licenses/SHL-0.51. Unless required by applicable law
+# or agreed to in writing, software, hardware and materials distributed under
+# this License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+# CONDITIONS OF ANY KIND, either express or implied. See the License for the
+# specific language governing permissions and limitations under the License.
+#
+# Authors:
+# - Philippe Sauter <phsauter@iis.ee.ethz.ch>
+#
+# Description: Deep Reset-Controller Proof Configuration
+# Prove the composed reset controller at deeper synchronizers and the at-most-once
+# delivery of the clearable two-phase CDC. The common_reset tasks disable
+# ClearOnAsyncReset and reset both sides together. These proofs take hours and stay out of CI.
+
+[tasks]
+composed_reset_ctrlr_3_sync_stages_independent_reset composed_reset_ctrlr
+composed_reset_ctrlr_4_sync_stages_independent_reset composed_reset_ctrlr
+composed_reset_ctrlr_3_sync_stages_common_reset composed_reset_ctrlr
+composed_reset_ctrlr_4_sync_stages_common_reset composed_reset_ctrlr
+clearable_2phase_at_most_once_3_sync_stages_independent_reset clearable_2phase_at_most_once
+clearable_2phase_at_most_once_4_sync_stages_independent_reset clearable_2phase_at_most_once
+clearable_2phase_at_most_once_5_sync_stages_independent_reset clearable_2phase_at_most_once
+clearable_2phase_at_most_once_2_sync_stages_common_reset clearable_2phase_at_most_once
+clearable_2phase_at_most_once_3_sync_stages_common_reset clearable_2phase_at_most_once
+clearable_2phase_at_most_once_4_sync_stages_common_reset clearable_2phase_at_most_once
+clearable_2phase_at_most_once_5_sync_stages_common_reset clearable_2phase_at_most_once
+
+[options]
+mode prove
+multiclock on
+
+[engines]
+abc pdr
+
+[script]
+plugin -i slang.so
+composed_reset_ctrlr_3_sync_stages_independent_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_composed_harness -G SyncStages=3 -F ../../cdc_reset_ctrlr.flist
+composed_reset_ctrlr_4_sync_stages_independent_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_composed_harness -G SyncStages=4 -F ../../cdc_reset_ctrlr.flist
+clearable_2phase_at_most_once_3_sync_stages_independent_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_at_most_once_harness -G SyncStages=3 -F ../../cdc_reset_ctrlr.flist
+clearable_2phase_at_most_once_4_sync_stages_independent_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_at_most_once_harness -G SyncStages=4 -F ../../cdc_reset_ctrlr.flist
+clearable_2phase_at_most_once_5_sync_stages_independent_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_at_most_once_harness -G SyncStages=5 -F ../../cdc_reset_ctrlr.flist
+composed_reset_ctrlr_3_sync_stages_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_composed_harness -G SyncStages=3 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+composed_reset_ctrlr_4_sync_stages_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_composed_harness -G SyncStages=4 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+clearable_2phase_at_most_once_2_sync_stages_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_at_most_once_harness -G SyncStages=2 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+clearable_2phase_at_most_once_3_sync_stages_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_at_most_once_harness -G SyncStages=3 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+clearable_2phase_at_most_once_4_sync_stages_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_at_most_once_harness -G SyncStages=4 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+clearable_2phase_at_most_once_5_sync_stages_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_at_most_once_harness -G SyncStages=5 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+composed_reset_ctrlr: prep -top cc_cdc_reset_ctrlr_composed_harness
+clearable_2phase_at_most_once: prep -top cc_cdc_2phase_clearable_at_most_once_harness

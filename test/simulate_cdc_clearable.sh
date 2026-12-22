@@ -44,10 +44,7 @@ call_vsim() {
   local log_file="vsim.${name}.log"
   shift
   echo "== ${name} =="
-  # Questa 10.7 reports the enum-typed RESET_MSG parameter default in
-  # cc_cdc_4phase_src as a suppressible elaboration error, even though the
-  # reset controller overrides it with an enum value.
-  "${vsim_cmd[@]}" -c -quiet cc_cdc_2phase_clearable_tb -suppress 8386 "$@" -do 'run -all; quit -f' |
+  "${vsim_cmd[@]}" -c -quiet cc_cdc_2phase_clearable_tb "$@" -do 'run -all; quit -f' |
     tee "${log_file}"
   grep "Errors: 0," "${log_file}"
 }

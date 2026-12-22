@@ -27,8 +27,7 @@
 /// SendResetMsg - If send reset msg is enabled, the 4phase cdc starts sending
 /// the ResetMsg within its' asynchronous reset state. This can be usefull if
 /// we need to transmit a message to the other side of the CDC immediately
-/// during an async reset even if there is no clock available. This mode is
-/// required for proper functionality of the cc_cdc_reset_ctrlr module.
+/// during an async reset even if there is no clock available.
 ///
 /// SyncStages - Number of synchronization stages for async_req and async_ack.
 ///
