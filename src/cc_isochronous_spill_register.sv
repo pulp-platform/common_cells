@@ -38,6 +38,8 @@
 ///
 /// There are _no_ restrictions on which clock domain should be the faster, any integer
 /// ratio will work.
+///
+/// Reset both domains together to avoid lost or repeated items.
 module cc_isochronous_spill_register #(
   /// Data type of spill register.
   parameter type data_t = logic,
