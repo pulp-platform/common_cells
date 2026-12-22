@@ -177,7 +177,7 @@ endmodule
 /// Destination side for the clearable two-phase CDC.
 module cc_cdc_2phase_clearable_dst #(
   parameter type data_t = logic,
-  parameter int unsigned SyncStages = 2,
+  parameter int unsigned SyncStages = 3,
   parameter bit ClearOnAsyncReset = 1
 ) (
   input  logic dst_rst_ni,
@@ -266,7 +266,7 @@ endmodule
 /// Source side for the clearable two-phase CDC.
 module cc_cdc_2phase_clearable_src #(
   parameter type data_t = logic,
-  parameter int unsigned SyncStages = 2,
+  parameter int unsigned SyncStages = 3,
   parameter bit ClearOnAsyncReset = 1
 ) (
   input  logic src_rst_ni,

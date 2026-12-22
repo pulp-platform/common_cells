@@ -37,6 +37,8 @@
 ///
 /// There are _no_ restrictions on which clock domain should be the faster, any integer
 /// ratio will work.
+///
+/// Reset both domains together. Resetting only one domain can lose or repeat transfers.
 
 `include "common_cells/registers.svh"
 `include "common_cells/assertions.svh"

@@ -232,7 +232,7 @@ endmodule
 module cc_cdc_fifo_gray_clearable_src #(
   parameter type data_t = logic,
   parameter int unsigned LogDepth = 3,
-  parameter int unsigned SyncStages = 2,
+  parameter int unsigned SyncStages = 3,
   parameter bit ClearOnAsyncReset = 1
 )(
   input  logic  src_rst_ni,
@@ -324,7 +324,7 @@ endmodule
 module cc_cdc_fifo_gray_clearable_dst #(
   parameter type data_t = logic,
   parameter int unsigned LogDepth = 3,
-  parameter int unsigned SyncStages = 2,
+  parameter int unsigned SyncStages = 3,
   parameter bit ClearOnAsyncReset = 1
 )(
   input  logic  dst_rst_ni,
