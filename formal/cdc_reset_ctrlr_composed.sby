@@ -14,6 +14,11 @@
 #
 # Description: Composed Reset-Controller Proof Configuration
 # Configure the SymbiYosys proof for the two-half reset-controller harness.
+# The common_reset task disables ClearOnAsyncReset and resets both halves together.
+
+[tasks]
+independent_reset
+common_reset
 
 [options]
 mode prove
@@ -25,5 +30,6 @@ abc pdr
 
 [script]
 plugin -i slang.so
-read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_composed_harness -F ../../cdc_reset_ctrlr.flist
+independent_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_composed_harness -F ../../cdc_reset_ctrlr.flist
+common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_composed_harness -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
 prep -top cc_cdc_reset_ctrlr_composed_harness

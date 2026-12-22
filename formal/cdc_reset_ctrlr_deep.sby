@@ -14,14 +14,21 @@
 #
 # Description: Deep Reset-Controller Proof Configuration
 # Prove the composed reset controller at deeper synchronizers and the at-most-once
-# delivery of the clearable two-phase CDC. These proofs take hours and stay out of CI.
+# delivery of the clearable two-phase CDC. The common_reset tasks disable
+# ClearOnAsyncReset and reset both sides together. These proofs take hours and stay out of CI.
 
 [tasks]
 composed_s3 composed
 composed_s4 composed
+composed_s3_common_reset composed
+composed_s4_common_reset composed
 delivery_s3 delivery
 delivery_s4 delivery
 delivery_s5 delivery
+delivery_s2_common_reset delivery
+delivery_s3_common_reset delivery
+delivery_s4_common_reset delivery
+delivery_s5_common_reset delivery
 
 [options]
 mode prove
@@ -37,5 +44,11 @@ composed_s4: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top c
 delivery_s3: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_delivery_harness -G SyncStages=3 -F ../../cdc_reset_ctrlr.flist
 delivery_s4: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_delivery_harness -G SyncStages=4 -F ../../cdc_reset_ctrlr.flist
 delivery_s5: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_delivery_harness -G SyncStages=5 -F ../../cdc_reset_ctrlr.flist
+composed_s3_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_composed_harness -G SyncStages=3 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+composed_s4_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_reset_ctrlr_composed_harness -G SyncStages=4 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+delivery_s2_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_delivery_harness -G SyncStages=2 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+delivery_s3_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_delivery_harness -G SyncStages=3 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+delivery_s4_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_delivery_harness -G SyncStages=4 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
+delivery_s5_common_reset: read_slang --std 1800-2017 -Wno-implicit-port-type-mismatch --top cc_cdc_2phase_clearable_delivery_harness -G SyncStages=5 -G ClearOnAsyncReset=0 -F ../../cdc_reset_ctrlr.flist
 composed: prep -top cc_cdc_reset_ctrlr_composed_harness
 delivery: prep -top cc_cdc_2phase_clearable_delivery_harness

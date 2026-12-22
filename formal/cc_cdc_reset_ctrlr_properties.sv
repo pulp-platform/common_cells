@@ -17,9 +17,10 @@
 // acknowledgement model and prove cross-domain clear/isolate sequencing.
 
 module cc_cdc_reset_ctrlr_composed_harness #(
-  parameter int unsigned  SyncStages = 2,
-  localparam int unsigned PhaseWidth = $bits(cc_pkg::cdc_clear_seq_phase_e),
-  localparam int unsigned Width      = PhaseWidth + 3
+  parameter int unsigned  SyncStages        = 2,
+  parameter logic         ClearOnAsyncReset = 1'b1,
+  localparam int unsigned PhaseWidth        = $bits(cc_pkg::cdc_clear_seq_phase_e),
+  localparam int unsigned Width             = PhaseWidth + 3
 )(
   input wire             a_clk_i,
   input wire             a_rst_ni,
@@ -30,6 +31,30 @@ module cc_cdc_reset_ctrlr_composed_harness #(
   input wire             b_clear_i,
   input wire [Width-1:0] b_delay_i
 );
+
+  logic a_rst_n, b_rst_n;
+
+  if (ClearOnAsyncReset) begin : gen_independent_resets
+    assign a_rst_n = a_rst_ni;
+    assign b_rst_n = b_rst_ni;
+  end else begin : gen_common_reset
+    // Both sides must reset together, and each releases synchronously to its clock.
+    logic [1:0] a_rst_q, b_rst_q;
+    wire        common_rst_n = a_rst_ni && b_rst_ni;
+
+    always_ff @(posedge a_clk_i, negedge common_rst_n) begin
+      if (!common_rst_n) a_rst_q <= '0;
+      else               a_rst_q <= {a_rst_q[0], 1'b1};
+    end
+
+    always_ff @(posedge b_clk_i, negedge common_rst_n) begin
+      if (!common_rst_n) b_rst_q <= '0;
+      else               b_rst_q <= {b_rst_q[0], 1'b1};
+    end
+
+    assign a_rst_n = a_rst_q[1];
+    assign b_rst_n = b_rst_q[1];
+  end
 
   logic a_clear_o;
   logic a_clear_ack_q;
@@ -60,10 +85,11 @@ module cc_cdc_reset_ctrlr_composed_harness #(
   assign b_rx = (b_delay_i & b_prev_q) | (~b_delay_i & a_tx);
 
   cc_cdc_reset_ctrlr_half #(
-    .SyncStages ( SyncStages )
+    .SyncStages        ( SyncStages        ),
+    .ClearOnAsyncReset ( ClearOnAsyncReset )
   ) i_a (
     .clk_i              ( a_clk_i                                             ),
-    .rst_ni             ( a_rst_ni                                            ),
+    .rst_ni             ( a_rst_n                                             ),
     .clear_i            ( a_clear_i                                           ),
     .isolate_o          ( a_isolate_o                                         ),
     .isolate_ack_i      ( a_isolate_ack_q                                     ),
@@ -76,10 +102,11 @@ module cc_cdc_reset_ctrlr_composed_harness #(
   );
 
   cc_cdc_reset_ctrlr_half #(
-    .SyncStages ( SyncStages )
+    .SyncStages        ( SyncStages        ),
+    .ClearOnAsyncReset ( ClearOnAsyncReset )
   ) i_b (
     .clk_i              ( b_clk_i                                             ),
-    .rst_ni             ( b_rst_ni                                            ),
+    .rst_ni             ( b_rst_n                                             ),
     .clear_i            ( b_clear_i                                           ),
     .isolate_o          ( b_isolate_o                                         ),
     .isolate_ack_i      ( b_isolate_ack_q                                     ),
@@ -93,8 +120,8 @@ module cc_cdc_reset_ctrlr_composed_harness #(
 
   // Local acknowledgement for side A: the connected CDC side reports
   // isolate and clear completion one A-clock cycle after the request.
-  always_ff @(posedge a_clk_i, negedge a_rst_ni) begin
-    if (!a_rst_ni) begin
+  always_ff @(posedge a_clk_i, negedge a_rst_n) begin
+    if (!a_rst_n) begin
       a_isolate_ack_q <= 1'b0;
       a_clear_ack_q   <= 1'b0;
     end else begin
@@ -105,8 +132,8 @@ module cc_cdc_reset_ctrlr_composed_harness #(
 
   // Local acknowledgement for side B mirrors side A, but is sampled on the
   // independent B clock to preserve the two-domain composition.
-  always_ff @(posedge b_clk_i, negedge b_rst_ni) begin
-    if (!b_rst_ni) begin
+  always_ff @(posedge b_clk_i, negedge b_rst_n) begin
+    if (!b_rst_n) begin
       b_isolate_ack_q <= 1'b0;
       b_clear_ack_q   <= 1'b0;
     end else begin
@@ -121,7 +148,7 @@ module cc_cdc_reset_ctrlr_composed_harness #(
   always_ff @(posedge a_clk_i) a_init_q <= 1'b1;
   always_ff @(posedge b_clk_i) b_init_q <= 1'b1;
 
-  // Both clocks, clear requests and resets are independent after initialization.
+  // Both clocks, clear requests and reset inputs are independent after initialization.
   always_comb begin
     if (!a_init_q) assume (!a_rst_ni);
     if (!b_init_q) assume (!b_rst_ni);
@@ -129,16 +156,16 @@ module cc_cdc_reset_ctrlr_composed_harness #(
   end
 
   // Every isolation interval must include a local clear before traffic resumes.
-  always_ff @(posedge a_clk_i, negedge a_rst_ni) begin
-    if (!a_rst_ni) begin
+  always_ff @(posedge a_clk_i, negedge a_rst_n) begin
+    if (!a_rst_n) begin
       a_seen_clear_q <= 1'b0;
     end else begin
       a_seen_clear_q <= a_clear_o || (a_isolate_o && a_seen_clear_q);
     end
   end
 
-  always_ff @(posedge b_clk_i, negedge b_rst_ni) begin
-    if (!b_rst_ni) begin
+  always_ff @(posedge b_clk_i, negedge b_rst_n) begin
+    if (!b_rst_n) begin
       b_seen_clear_q <= 1'b0;
     end else begin
       b_seen_clear_q <= b_clear_o || (b_isolate_o && b_seen_clear_q);
@@ -160,7 +187,7 @@ module cc_cdc_reset_ctrlr_composed_harness #(
   ) i_a_progress (
     .src_clk_i ( a_clk_i              ),
     .dst_clk_i ( b_clk_i              ),
-    .rst_ni    ( a_rst_ni && b_rst_ni ),
+    .rst_ni    ( a_rst_n && b_rst_n   ),
     .phase_i   ( a_tx[PhaseWidth-1:0] )
   );
 
@@ -169,7 +196,7 @@ module cc_cdc_reset_ctrlr_composed_harness #(
   ) i_b_progress (
     .src_clk_i ( b_clk_i              ),
     .dst_clk_i ( a_clk_i              ),
-    .rst_ni    ( a_rst_ni && b_rst_ni ),
+    .rst_ni    ( a_rst_n && b_rst_n   ),
     .phase_i   ( b_tx[PhaseWidth-1:0] )
   );
 

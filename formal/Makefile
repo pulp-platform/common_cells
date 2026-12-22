@@ -72,7 +72,7 @@ cdc_reset_ctrlr_half.check: $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_half.check
 $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_half.check: cdc_reset_ctrlr_half.sby $(FORMAL_FLIST) \
 				$(CDC_RESET_CTRLR_SRCS) | \
 				$(FORMAL_BUILDDIR)
-	$(SBY) -f -d $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_half $<
+	$(SBY) -f --prefix $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_half $<
 	touch $@
 
 cdc_reset_ctrlr_composed.check: $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_composed.check
@@ -80,7 +80,7 @@ cdc_reset_ctrlr_composed.check: $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_composed.chec
 $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_composed.check: cdc_reset_ctrlr_composed.sby $(FORMAL_FLIST) \
 				$(CDC_RESET_CTRLR_SRCS) | \
 				$(FORMAL_BUILDDIR)
-	$(SBY) -f -d $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_composed $<
+	$(SBY) -f --prefix $(FORMAL_BUILDDIR)/cdc_reset_ctrlr_composed $<
 	touch $@
 
 heaviside.check: $(FORMAL_BUILDDIR)/heaviside.check
