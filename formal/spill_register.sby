@@ -1,0 +1,23 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+cover: depth 10
+
+[engines]
+prove: abc pdr
+cover: smtbmc
+
+[script]
+plugin -i slang.so
+read_slang --std 1800-2017 -I../../../../include -DCOMMON_CELLS_ASSERTS_OFF --top cc_spill_register_formal cc_spill_register_flushable.sv cc_spill_register.sv cc_spill_register_properties.sv cc_spill_register_formal.sv
+prep -top cc_spill_register_formal
+
+[files]
+../src/cc_spill_register_flushable.sv
+../src/cc_spill_register.sv
+cc_spill_register_properties.sv
+cc_spill_register_formal.sv
