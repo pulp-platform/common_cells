@@ -25,7 +25,7 @@ RM	?= rm -rf
 FORMAL_BUILDDIR ?= build
 FORMAL_FLIST := $(FORMAL_BUILDDIR)/cdc_reset_ctrlr.flist
 
-all: fifo.check counter.check fall_through_register.check lzc.check \
+all: spill_register.check fifo.check counter.check fall_through_register.check lzc.check \
 	cdc_reset_ctrlr_half.check cdc_reset_ctrlr_composed.check heaviside.check \
 	ecc.check
 
@@ -107,3 +107,13 @@ clean:
 	$(RM) fall_through_register.check fall_through_register/
 	$(RM) cdc_reset_ctrlr_half.check cdc_reset_ctrlr_half/
 	$(RM) cdc_reset_ctrlr_composed.check cdc_reset_ctrlr_composed/
+
+spill_register.check: $(FORMAL_BUILDDIR)/spill_register.check
+
+$(FORMAL_BUILDDIR)/spill_register.check: spill_register.sby ../src/cc_spill_register_flushable.sv \
+		../src/cc_spill_register.sv cc_spill_register_properties.sv cc_spill_register_formal.sv \
+		| $(FORMAL_BUILDDIR)
+	$(SBY) -f --prefix $(FORMAL_BUILDDIR)/spill_register $<
+	touch $@
+
+.PHONY: spill_register.check
