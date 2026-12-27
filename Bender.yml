@@ -119,6 +119,7 @@ sources:
 
   - target: formal
     files:
+      - formal/cc_cdc_2phase_clearable_properties.sv
       - formal/cc_cdc_reset_ctrlr_half_properties.sv
       - formal/cc_cdc_reset_ctrlr_properties.sv
 

@@ -1,0 +1,10 @@
+current_design cc_cdc_2phase_clearable
+  clock -name src_clk_i -domain src
+  clock -name dst_clk_i -domain dst
+  reset -name src_rst_ni -value 0
+  reset -name dst_rst_ni -value 0
+  input -name src_clear_i -clock src_clk_i
+  input -name src_data_i -clock src_clk_i
+  input -name src_valid_i -clock src_clk_i
+  input -name dst_clear_i -clock dst_clk_i
+  input -name dst_ready_i -clock dst_clk_i

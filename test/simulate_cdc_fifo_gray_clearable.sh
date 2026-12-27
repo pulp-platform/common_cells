@@ -44,7 +44,7 @@ call_vsim() {
   local log_file="vsim.${name}.log"
   shift
   echo "== ${name} =="
-  "${vsim_cmd[@]}" -c -quiet cc_cdc_fifo_clearable_tb -suppress 8386 "$@" \
+  "${vsim_cmd[@]}" -c -quiet cc_cdc_fifo_clearable_tb "$@" \
     -do 'run -all; quit -f' |
     tee "${log_file}"
   grep "Errors: 0," "${log_file}"

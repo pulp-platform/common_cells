@@ -61,11 +61,9 @@ module cdc_reset_ctrlr_half #(
   output logic                          clear_o,
   input  logic                          clear_ack_i,
   output cdc_reset_ctrlr_pkg::clear_seq_phase_e async_next_phase_o,
-  output logic                          async_req_o,
-  input  logic                          async_ack_i,
+  input  logic [2:0]                    async_ack_i,
   input  cdc_reset_ctrlr_pkg::clear_seq_phase_e async_next_phase_i,
-  input  logic                          async_req_i,
-  output logic                          async_ack_o
+  output logic [2:0]                    async_ack_o
 );
   // synthesis translate_off
   `ifndef COMMON_CELLS_NO_DEPRECATED_WARNINGS
@@ -93,10 +91,8 @@ module cdc_reset_ctrlr_half #(
     .clear_o            ( clear_o            ),
     .clear_ack_i        ( clear_ack_i        ),
     .async_next_phase_o ( async_next_phase_from_cc ),
-    .async_req_o        ( async_req_o        ),
     .async_ack_i        ( async_ack_i        ),
     .async_next_phase_i ( async_next_phase_to_cc ),
-    .async_req_i        ( async_req_i        ),
     .async_ack_o        ( async_ack_o        )
   );
 endmodule

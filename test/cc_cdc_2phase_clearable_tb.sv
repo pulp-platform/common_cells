@@ -35,6 +35,8 @@ module cc_cdc_2phase_clearable_tb;
   timeunit 1ns;
   timeprecision 1ps;
 
+  import cc_pkg::*;
+
   // --------------------------------------------------------------------------
   // Configuration
   // --------------------------------------------------------------------------
@@ -73,6 +75,7 @@ module cc_cdc_2phase_clearable_tb;
   logic        src_clk_i = 1'b0;
   logic        src_clear_i = 1'b0;
   logic        src_clear_pending_o;
+  cdc_clear_seq_phase_e src_phase;
   logic [31:0] src_data_i = '0;
   logic        src_valid_i = 1'b0;
   logic        src_ready_o;
@@ -127,6 +130,7 @@ module cc_cdc_2phase_clearable_tb;
       .dst_valid_o,
       .dst_ready_i
     );
+    assign src_phase = i_dut.i_src.async_reset_next_phase_o;
   end else begin : gen_dut
     cc_cdc_2phase_clearable #(
       .data_t            ( logic [31:0]        ),
@@ -148,6 +152,7 @@ module cc_cdc_2phase_clearable_tb;
       .dst_valid_o,
       .dst_ready_i
     );
+    assign src_phase = i_dut.i_src.async_reset_next_phase_o;
   end
 
   // --------------------------------------------------------------------------
@@ -580,6 +585,25 @@ module cc_cdc_2phase_clearable_tb;
                        DstReadyHigh);
   endtask
 
+  // Interrupt a source clear before its acknowledgment can complete the selected phase.
+  task automatic run_interrupted_clear(input cdc_clear_seq_phase_e phase,
+                                       input control_event_e ctrl_event);
+    string test_name;
+
+    test_name = {control_event_name(ctrl_event), " during ", phase.name()};
+    $display("%m: %s", test_name);
+    pulse_control_event(EventSrcClear);
+    for (int unsigned i = 0; i < TIMEOUT_CYCLES; i++) begin
+      if (src_phase == phase) begin
+        run_control_event(ctrl_event, test_name);
+        run_transfer_check({"post-", test_name}, 4, 32'h8000_0000, DstReadyHigh);
+        return;
+      end
+      @(negedge src_clk_i);
+    end
+    report_error($sformatf("timeout waiting for %s", test_name));
+  endtask
+
   // --------------------------------------------------------------------------
   // Active Stress Scenario
   // --------------------------------------------------------------------------
@@ -738,9 +762,16 @@ module cc_cdc_2phase_clearable_tb;
     run_control_event(EventBothClear, "simultaneous synchronous idle clear");
     run_transfer_check("post-simultaneous-clear transfer", 16, 32'h4000_0000, DstReadyHigh);
 
+    run_interrupted_clear(CDC_CLEAR_PHASE_CLEAR, EventDstClear);
+
     // One-sided asynchronous resets are only a cross-domain clear source when
     // the feature is enabled.
     if (CLEAR_ON_ASYNC_RESET) begin
+      run_interrupted_clear(CDC_CLEAR_PHASE_ISOLATE, EventSrcReset);
+      run_interrupted_clear(CDC_CLEAR_PHASE_CLEAR, EventSrcReset);
+      run_interrupted_clear(CDC_CLEAR_PHASE_POST_CLEAR, EventSrcReset);
+      run_interrupted_clear(CDC_CLEAR_PHASE_CLEAR, EventDstReset);
+
       run_control_event(EventSrcReset, "source asynchronous idle reset");
       run_transfer_check("post-source-async-reset transfer", 16, 32'h5000_0000, DstReadyHigh);
 
@@ -792,7 +823,10 @@ module cc_cdc_2phase_clearable_tb;
   // --------------------------------------------------------------------------
   // Bind a simulation-only monitor into each reset-controller half. It mirrors
   // the formal invariants to catch invalid internal clear FSM behavior in Questa.
-  bind cc_cdc_reset_ctrlr_half cc_cdc_reset_ctrlr_half_monitor i_monitor (
+  bind cc_cdc_reset_ctrlr_half cc_cdc_reset_ctrlr_half_monitor #(
+    .SyncStages        ( SyncStages        ),
+    .ClearOnAsyncReset ( ClearOnAsyncReset )
+  ) i_monitor (
     .clk_i,
     .rst_ni,
     .isolate_o,
@@ -800,22 +834,8 @@ module cc_cdc_2phase_clearable_tb;
     .clear_o,
     .clear_ack_i,
     .async_next_phase_o,
-    .async_req_o,
-    .async_next_phase_i,
-    .async_req_i,
-    .initiator_state_q,
-    .initiator_clear_seq_phase,
-    .initiator_phase_transition_req,
-    .initiator_isolate_out,
-    .initiator_clear_out,
-    .receiver_phase_q,
-    .receiver_effective_phase,
-    .receiver_next_phase,
-    .receiver_phase_req,
-    .receiver_phase_ack,
-    .receiver_phase_pending_q,
-    .receiver_isolate_out,
-    .receiver_clear_out
+    .async_ack_o,
+    .remote_phase
   );
 
 endmodule
@@ -925,14 +945,10 @@ module cc_cdc_2phase_clearable_tb_delay_injector
   logic [ClearPhaseWidth-1:0] async_reset_src2dst_next_phase_to_dst_bits;
   logic [ClearPhaseWidth-1:0] async_reset_dst2src_next_phase_from_dst_bits;
   logic [ClearPhaseWidth-1:0] async_reset_dst2src_next_phase_to_src_bits;
-  logic async_reset_src2dst_req_from_src;
-  logic async_reset_src2dst_req_to_dst;
-  logic async_reset_dst2src_ack_from_dst;
-  logic async_reset_dst2src_ack_to_src;
-  logic async_reset_dst2src_req_from_dst;
-  logic async_reset_dst2src_req_to_src;
-  logic async_reset_src2dst_ack_from_src;
-  logic async_reset_src2dst_ack_to_dst;
+  logic [2:0] async_reset_dst2src_ack_from_dst;
+  logic [2:0] async_reset_dst2src_ack_to_src;
+  logic [2:0] async_reset_src2dst_ack_from_src;
+  logic [2:0] async_reset_src2dst_ack_to_dst;
 
   assign async_reset_src2dst_next_phase_from_src_bits = async_reset_src2dst_next_phase_from_src;
   assign async_reset_src2dst_next_phase_to_dst =
@@ -964,7 +980,7 @@ module cc_cdc_2phase_clearable_tb_delay_injector
     .out_o ( async_payload_data_to_dst   )
   );
 
-  // Reset-controller phase, request, and acknowledge delays.
+  // Reset-controller phase and acknowledge delays.
   cc_cdc_2phase_clearable_tb_bus_delay #(
     .Width        ( ClearPhaseWidth ),
     .MAX_DELAY_PS ( MAX_DELAY_PS    )
@@ -973,14 +989,8 @@ module cc_cdc_2phase_clearable_tb_delay_injector
     .out_o ( async_reset_src2dst_next_phase_to_dst_bits   )
   );
 
-  cc_cdc_2phase_clearable_tb_bit_delay #(
-    .MAX_DELAY_PS ( MAX_DELAY_PS )
-  ) i_async_reset_src2dst_req_delay (
-    .in_i  ( async_reset_src2dst_req_from_src ),
-    .out_o ( async_reset_src2dst_req_to_dst   )
-  );
-
-  cc_cdc_2phase_clearable_tb_bit_delay #(
+  cc_cdc_2phase_clearable_tb_bus_delay #(
+    .Width        ( 3            ),
     .MAX_DELAY_PS ( MAX_DELAY_PS )
   ) i_async_reset_dst2src_ack_delay (
     .in_i  ( async_reset_dst2src_ack_from_dst ),
@@ -995,14 +1005,8 @@ module cc_cdc_2phase_clearable_tb_delay_injector
     .out_o ( async_reset_dst2src_next_phase_to_src_bits   )
   );
 
-  cc_cdc_2phase_clearable_tb_bit_delay #(
-    .MAX_DELAY_PS ( MAX_DELAY_PS )
-  ) i_async_reset_dst2src_req_delay (
-    .in_i  ( async_reset_dst2src_req_from_dst ),
-    .out_o ( async_reset_dst2src_req_to_src   )
-  );
-
-  cc_cdc_2phase_clearable_tb_bit_delay #(
+  cc_cdc_2phase_clearable_tb_bus_delay #(
+    .Width        ( 3            ),
     .MAX_DELAY_PS ( MAX_DELAY_PS )
   ) i_async_reset_src2dst_ack_delay (
     .in_i  ( async_reset_src2dst_ack_from_src ),
@@ -1026,10 +1030,8 @@ module cc_cdc_2phase_clearable_tb_delay_injector
     .async_payload_ack_i       ( async_payload_ack_to_src                ),
     .async_payload_data_o      ( async_payload_data_from_src             ),
     .async_reset_next_phase_o  ( async_reset_src2dst_next_phase_from_src ),
-    .async_reset_req_o         ( async_reset_src2dst_req_from_src        ),
     .async_reset_ack_i         ( async_reset_dst2src_ack_to_src          ),
     .async_reset_next_phase_i  ( async_reset_dst2src_next_phase_to_src   ),
-    .async_reset_req_i         ( async_reset_dst2src_req_to_src          ),
     .async_reset_ack_o         ( async_reset_src2dst_ack_from_src        )
   );
 
@@ -1049,10 +1051,8 @@ module cc_cdc_2phase_clearable_tb_delay_injector
     .async_payload_ack_o       ( async_payload_ack_from_dst              ),
     .async_payload_data_i      ( async_payload_data_to_dst               ),
     .async_reset_next_phase_o  ( async_reset_dst2src_next_phase_from_dst ),
-    .async_reset_req_o         ( async_reset_dst2src_req_from_dst        ),
     .async_reset_ack_i         ( async_reset_src2dst_ack_to_dst          ),
     .async_reset_next_phase_i  ( async_reset_src2dst_next_phase_to_dst   ),
-    .async_reset_req_i         ( async_reset_src2dst_req_to_dst          ),
     .async_reset_ack_o         ( async_reset_dst2src_ack_from_dst        )
   );
 endmodule
@@ -1066,7 +1066,10 @@ endmodule
 // local-clock only and checks invariants that should hold after every edge.
 module cc_cdc_reset_ctrlr_half_monitor
   import cc_pkg::*;
-(
+#(
+  parameter int unsigned SyncStages        = 2,
+  parameter logic        ClearOnAsyncReset = 1'b1
+) (
   input logic                 clk_i,
   input logic                 rst_ni,
   input logic                 isolate_o,
@@ -1074,22 +1077,8 @@ module cc_cdc_reset_ctrlr_half_monitor
   input logic                 clear_o,
   input logic                 clear_ack_i,
   input cdc_clear_seq_phase_e async_next_phase_o,
-  input logic                 async_req_o,
-  input cdc_clear_seq_phase_e async_next_phase_i,
-  input logic                 async_req_i,
-  input logic [3:0]           initiator_state_q,
-  input cdc_clear_seq_phase_e initiator_clear_seq_phase,
-  input logic                 initiator_phase_transition_req,
-  input logic                 initiator_isolate_out,
-  input logic                 initiator_clear_out,
-  input cdc_clear_seq_phase_e receiver_phase_q,
-  input cdc_clear_seq_phase_e receiver_effective_phase,
-  input cdc_clear_seq_phase_e receiver_next_phase,
-  input logic                 receiver_phase_req,
-  input logic                 receiver_phase_ack,
-  input logic                 receiver_phase_pending_q,
-  input logic                 receiver_isolate_out,
-  input logic                 receiver_clear_out
+  input logic [2:0]           async_ack_o,
+  input logic [1:0]           remote_phase
 );
 
   timeunit 1ns;
@@ -1097,177 +1086,56 @@ module cc_cdc_reset_ctrlr_half_monitor
 
   import cc_cdc_2phase_clearable_tb_monitor_pkg::report_monitor_error;
 
-  localparam logic [3:0] InitIdle                = 4'd0;
-  localparam logic [3:0] InitIsolate             = 4'd1;
-  localparam logic [3:0] InitWaitIsolatePhaseAck = 4'd2;
-  localparam logic [3:0] InitWaitIsolateAck      = 4'd3;
-  localparam logic [3:0] InitClear               = 4'd4;
-  localparam logic [3:0] InitWaitClearPhaseAck   = 4'd5;
-  localparam logic [3:0] InitWaitClearAck        = 4'd6;
-  localparam logic [3:0] InitPostClear           = 4'd7;
-  localparam logic [3:0] InitFinished            = 4'd8;
+  // The reset phase starts stable. A new phase needs this many matching samples.
+  localparam int unsigned StableSamples = (SyncStages > 3) ? SyncStages : 3;
 
-  // --------------------------------------------------------------------------
-  // Monitor Helpers
-  // --------------------------------------------------------------------------
-  function automatic bit valid_phase(input cdc_clear_seq_phase_e phase);
-    return phase inside {
-      CDC_CLEAR_PHASE_IDLE,
-      CDC_CLEAR_PHASE_ISOLATE,
-      CDC_CLEAR_PHASE_CLEAR,
-      CDC_CLEAR_PHASE_POST_CLEAR
-    };
-  endfunction
+  // Length of the run of equal samples that ends with previous_phase.
+  logic [1:0] previous_phase;
+  int unsigned run_length;
 
-  function automatic bit valid_initiator_state(input logic [3:0] state);
-    return state inside {
-      InitIdle,
-      InitIsolate,
-      InitWaitIsolatePhaseAck,
-      InitWaitIsolateAck,
-      InitClear,
-      InitWaitClearPhaseAck,
-      InitWaitClearAck,
-      InitPostClear,
-      InitFinished
-    };
-  endfunction
-
-  task automatic check_stable_outputs;
-    if (clear_o && !isolate_o) begin
-      report_monitor_error($sformatf("%m: clear_o asserted without isolate_o"));
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      previous_phase <= ClearOnAsyncReset ? CDC_CLEAR_PHASE_ISOLATE : CDC_CLEAR_PHASE_IDLE;
+      run_length     <= StableSamples;
+    end else begin
+      previous_phase <= remote_phase;
+      if (remote_phase !== previous_phase)  run_length <= 1;
+      else if (run_length < StableSamples)  run_length <= run_length + 1;
     end
+  end
 
-    if (initiator_clear_out && !initiator_isolate_out) begin
-      report_monitor_error($sformatf("%m: initiator clear asserted without initiator isolate"));
-    end
-
-    if (receiver_clear_out && !receiver_isolate_out) begin
-      report_monitor_error($sformatf("%m: receiver clear asserted without receiver isolate"));
-    end
-
-    if (clear_o !== (initiator_clear_out || receiver_clear_out)) begin
-      report_monitor_error($sformatf("%m: clear_o does not match initiator/receiver clear outputs"));
-    end
-
-    if (isolate_o !== (initiator_isolate_out || receiver_isolate_out)) begin
-      report_monitor_error(
-          $sformatf("%m: isolate_o does not match initiator/receiver isolate outputs"));
-    end
-
-    if (async_req_o && !valid_phase(async_next_phase_o)) begin
-      report_monitor_error($sformatf("%m: outgoing clear phase is illegal"));
-    end
-
-    if (initiator_phase_transition_req && !valid_phase(initiator_clear_seq_phase)) begin
-      report_monitor_error($sformatf("%m: initiator requested an illegal clear phase"));
-    end
-
-    if (!valid_phase(receiver_effective_phase)) begin
-      report_monitor_error($sformatf("%m: illegal effective receiver phase 0x%0h",
-                                     receiver_effective_phase));
-    end
-
-    if (receiver_phase_req) begin
-      if (!valid_phase(receiver_next_phase)) begin
-        report_monitor_error($sformatf("%m: incoming receiver phase is illegal"));
-      end
-    end
-
-    unique case (receiver_effective_phase)
-      CDC_CLEAR_PHASE_IDLE: begin
-        if (receiver_clear_out) begin
-          report_monitor_error($sformatf("%m: receiver IDLE phase outputs are inconsistent"));
-        end
-      end
-      CDC_CLEAR_PHASE_ISOLATE: begin
-        if (receiver_clear_out || !receiver_isolate_out) begin
-          report_monitor_error($sformatf("%m: receiver ISOLATE phase outputs are inconsistent"));
-        end
-      end
-      CDC_CLEAR_PHASE_CLEAR: begin
-        if (!receiver_clear_out || !receiver_isolate_out) begin
-          report_monitor_error($sformatf("%m: receiver CLEAR phase outputs are inconsistent"));
-        end
-      end
-      CDC_CLEAR_PHASE_POST_CLEAR: begin
-        if (receiver_clear_out || !receiver_isolate_out) begin
-          report_monitor_error(
-              $sformatf("%m: receiver POST_CLEAR phase outputs are inconsistent"));
-        end
-      end
-      default: begin
-        if (receiver_clear_out || receiver_phase_ack) begin
-          report_monitor_error(
-              $sformatf("%m: receiver illegal phase was acknowledged or exposed"));
-        end
-      end
-    endcase
-
-    if (receiver_phase_ack && !receiver_phase_pending_q) begin
-      report_monitor_error($sformatf("%m: receiver phase acknowledged before capture"));
-    end
-
-    if (receiver_phase_ack &&
-        receiver_effective_phase == CDC_CLEAR_PHASE_CLEAR &&
-        !clear_ack_i) begin
-      report_monitor_error($sformatf("%m: receiver clear phase acknowledged before local ack"));
-    end
-
-    if (receiver_phase_ack &&
-        receiver_effective_phase == CDC_CLEAR_PHASE_ISOLATE &&
-        !isolate_ack_i) begin
-      report_monitor_error($sformatf("%m: receiver isolate phase acknowledged before local ack"));
-    end
-  endtask
-
-  // --------------------------------------------------------------------------
-  // Edge Checks
-  // --------------------------------------------------------------------------
   always @(posedge clk_i) begin
+    logic [2:0] expected_ack;
+    logic       remote_stable;
+
+    remote_stable = remote_phase === previous_phase && run_length + 1 >= StableSamples;
+
     if (rst_ni) begin
+      if (!(async_next_phase_o inside {CDC_CLEAR_PHASE_IDLE, CDC_CLEAR_PHASE_ISOLATE,
+                                       CDC_CLEAR_PHASE_CLEAR,
+                                       CDC_CLEAR_PHASE_POST_CLEAR})) begin
+        report_monitor_error($sformatf("%m: illegal outgoing phase %b", async_next_phase_o));
+      end
+
+      if (isolate_o !== (async_next_phase_o != CDC_CLEAR_PHASE_IDLE ||
+                         !(remote_phase == CDC_CLEAR_PHASE_IDLE && remote_stable))) begin
+        report_monitor_error($sformatf("%m: isolation does not match the two clear sequences"));
+      end
+      if (clear_o !== (async_next_phase_o == CDC_CLEAR_PHASE_CLEAR ||
+                       remote_phase == CDC_CLEAR_PHASE_CLEAR)) begin
+        report_monitor_error($sformatf("%m: clear does not match the two clear sequences"));
+      end
+
+      case (remote_phase)
+        CDC_CLEAR_PHASE_ISOLATE:    expected_ack = isolate_ack_i ? 3'b001 : '0;
+        CDC_CLEAR_PHASE_CLEAR:      expected_ack = clear_ack_i   ? 3'b010 : '0;
+        CDC_CLEAR_PHASE_POST_CLEAR: expected_ack = 3'b100;
+        default:                    expected_ack = '0;
+      endcase
+      if (!remote_stable) expected_ack = '0;
       #1ps;
-      check_stable_outputs();
-
-      if (!valid_initiator_state(initiator_state_q)) begin
-        report_monitor_error($sformatf("%m: illegal initiator FSM state 0x%0h",
-                                       initiator_state_q));
-      end
-
-      if (!valid_phase(receiver_phase_q)) begin
-        report_monitor_error($sformatf("%m: illegal stored receiver phase 0x%0h",
-                                       receiver_phase_q));
-      end
-
-      if (initiator_state_q inside {
-            InitClear,
-            InitWaitClearPhaseAck,
-            InitWaitClearAck
-          }) begin
-        if (!initiator_clear_out || !initiator_isolate_out) begin
-          report_monitor_error(
-              $sformatf("%m: initiator clear state without clear/isolate outputs"));
-        end
-      end
-
-      if (initiator_state_q inside {
-            InitIsolate,
-            InitWaitIsolatePhaseAck,
-            InitWaitIsolateAck,
-            InitPostClear,
-            InitFinished
-          }) begin
-        if (!initiator_isolate_out || initiator_clear_out) begin
-          report_monitor_error(
-              $sformatf("%m: initiator isolate-only state has inconsistent outputs"));
-        end
-      end
-
-      if (initiator_state_q == InitIdle) begin
-        if (initiator_isolate_out || initiator_clear_out || initiator_phase_transition_req) begin
-          report_monitor_error(
-              $sformatf("%m: initiator IDLE state has active clear outputs or phase request"));
-        end
+      if (rst_ni && async_ack_o !== expected_ack) begin
+        report_monitor_error($sformatf("%m: expected ack %b, got %b", expected_ack, async_ack_o));
       end
     end
   end

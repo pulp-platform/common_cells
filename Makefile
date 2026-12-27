@@ -81,5 +81,15 @@ sg-lint: $(SG_LINT_TARGETS)
 $(SG_LINT_TARGETS): sg-lint-%: $(SG_BUILDDIR)/analyze.tcl
 	cd $(SG_BUILDDIR) && IP=$* $(SG_SHELL) -enable_pass_exit_codes -tcl $(abspath lint/spyglass.tcl)
 
+# Structural CDC checks for the modules constrained in lint/cdc
+SG_CDC_TARGETS = $(patsubst lint/cdc/%.sgdc,sg-cdc-%,$(wildcard lint/cdc/*.sgdc))
+
+.PHONY: sg-cdc $(SG_CDC_TARGETS)
+
+sg-cdc: $(SG_CDC_TARGETS)
+
+$(SG_CDC_TARGETS): sg-cdc-%: $(SG_BUILDDIR)/analyze.tcl
+	cd $(SG_BUILDDIR) && IP=$* $(SG_SHELL) -enable_pass_exit_codes -tcl $(abspath lint/spyglass_cdc.tcl)
+
 clean:
 	rm -rf build/

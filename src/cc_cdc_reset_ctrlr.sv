@@ -55,64 +55,40 @@
 //
 // How this Module Works
 //
-// This module has two interfaces, the 'a' side and the 'b' side. Each side can
-// be triggered using the a/b_clear_i signal or (optionally) by the asynchronous
-// a/b_rst_ni. Once e.g. 'a' is triggered it will initiate a clear sequence that
-// first asserts an 'a_isolate_o' signal, waits until the external circuitry
-// acknowledges isolation using the 'a_isolate_ack_i'. Then the module asserts
-// the 'a_clear_o' signals before some cycles later, the isolate signal is
-// deasserted. This sequence ensures that no transactions can arrive to the CDC
-// while the state is cleared. Now the important part is, that those four phases
-// (asser isolate, assert clear, deassert clear, deassert isolate) are mirrored
-// on the other side ('b') in lock-step. The cc_cdc_reset_ctrlr module uses a
-// dedicated 4-phase handshaking CDC to transmit the current phase of the clear
-// sequence to the other domain. We use a 4-phase rather than a 2-phase CDC to
-// avoid the issues of one-sided async reset that might trigger spurious
-// transactions. Furthermore, the 4-phase CDC within this module is operated in
-// a special mode: Decoupled=0 ensures that there are no in-flight transactions.
-// The src side only consumes the item once the destination side acknowledged
-// the receiption. This property is required to transition through the phases in
-// lock-step. Furthermore, (SendResetMsg=1) will cause the src side of the
-// 4-phase CDC to immediately initiate the isolation phase in the dst domain
-// upon asynchronous reset regardless how long the async reset stays asserted or
-// whether the source clock is gated. Both sides of this module independently
-// generate the sequence signals as an initiator (triggered by the clear_i or
-// rst_ni signal) or receiver (trigerred for the other side). The or-ed version
-// of initiator and receiver are used to generate the actual a/b_isolate_o and
-// a/b_clear_o signal. That way, it doesn't matter wheter both sides
-// simulatenously trigger a clear sequence, proper sequencing is still
-// guaranteed.
+// Either side can start a clear with clear_i. With ClearOnAsyncReset, asserting
+// rst_ni drives the local phase to ISOLATE even when the clock is stopped.
+// Each side responds independently to the other side's phase. Either sequence
+// can keep the CDC isolated or clear it.
 //
-// The time it takes to complete an entire clear sequence can be bounded as follows:
-//
-// t_clear <= 20*T+16*SyncStages*T, with T=max(T_a, T_b) (clock periods of src and dst)
+// The initiator holds each non-idle phase until the receiver acknowledges it.
+// The receiver treats the reset phase as stable. A new phase requires
+// max(SyncStages, 3) matching samples before acknowledgment.
+// The initiator requires two consecutive samples of both local and remote
+// ISOLATE acknowledgments before clearing. POST_CLEAR keeps both sides isolated
+// while the clear propagates. Release requires local IDLE and stable remote IDLE.
 //
 // How to Use the Module
 //
-// Instantiate the module within your CDC and connect a/b_clk_i, the
-// asyncrhonous a/b_rst_ni and the synchronous a/b_clear_i signals. The 'a' and
-// 'b' port are entirely symetric so it doesn't matter whether you connect src
-// to 'a' or 'b'. If you enable support for async reset
-// (ClearOnAsyncReset==1), parametrize the number of synchronization stages
-// (for metastability resolution) to be strictly less than the latency of the
-// CDC. E.g. if your CDC uses 3 (the minimum) sync stages, parametrize this
-// module with SyncStages < 2! Your CDC must implement a src/dst_clear_i port
-// that SYNCHRONOUSLY clears all FFs on the respective side. Connect the CDC's
-// src/dst_clear ports to this module's a/b_clear_o port. Once the a/b_isolate_o
-// signal is asserted, the respective CDC side (src/dst) must be isolated from
-// the outside world (i.e. must no longer accept any transaction on the src side
-// and cease presenting or even withdrawing data on the dst side). Once your CDC
-// side is isolated (depending on protocol this might take several cycles),
-// assert the a/b_isolate_ack_i signal.
+// Deassert each reset synchronously to its local clock. If ClearOnAsyncReset
+// is disabled, reset both sides together and use clear_i for one-sided clears.
+// Drive clear_i while idle. A pulse during a local sequence is not queued.
+// Stop accepting and presenting transactions when isolate_o is asserted.
+// Keep isolate_ack_i high while isolated and clear_ack_i high once the local
+// synchronous clear has taken effect. Overlapping sequences can extend or
+// repeat clear_o without releasing isolation. Reset must isolate the local
+// interface immediately, as the peer may already be clearing it.
+//
+// Constrain all asynchronous paths to at most the shorter clock period.
+// With ClearOnAsyncReset, isolation must reach the peer before reset data can
+// propagate. Use fewer stages for the controller than for the data crossing
+// (e.g. two controller stages and three data stages).
 //
 `include "common_cells/registers.svh"
 
 module cc_cdc_reset_ctrlr
   import cc_pkg::*;
  #(
-  /// The number of synchronization stages to use for the
-  /// clear signal request/acknowledge. Must be less than the
-  /// number of sync stages used in the CDC.
+  /// Synchronization stages for phase and acknowledgment, with a minimum of two.
   parameter int unsigned SyncStages = 2,
   /// Whether an asynchronous reset shall cause a clear
   /// request to be sent to the other side.
@@ -137,11 +113,11 @@ module cc_cdc_reset_ctrlr
 );
 
   (* dont_touch = "true" *)
-  logic        async_a2b_req, async_b2a_ack;
+  logic [2:0] async_b2a_ack;
   (* dont_touch = "true" *)
   cdc_clear_seq_phase_e async_a2b_next_phase;
   (* dont_touch = "true" *)
-  logic        async_b2a_req, async_a2b_ack;
+  logic [2:0] async_a2b_ack;
   (* dont_touch = "true" *)
   cdc_clear_seq_phase_e async_b2a_next_phase;
 
@@ -157,14 +133,12 @@ module cc_cdc_reset_ctrlr
     .isolate_o          ( a_isolate_o          ),
     .isolate_ack_i      ( a_isolate_ack_i      ),
     (* async *) .async_next_phase_o ( async_a2b_next_phase ),
-    (* async *) .async_req_o        ( async_a2b_req        ),
     (* async *) .async_ack_i        ( async_b2a_ack        ),
     (* async *) .async_next_phase_i ( async_b2a_next_phase ),
-    (* async *) .async_req_i        ( async_b2a_req        ),
     (* async *) .async_ack_o        ( async_a2b_ack        )
   );
 
-    cc_cdc_reset_ctrlr_half #(
+  cc_cdc_reset_ctrlr_half #(
     .SyncStages        ( SyncStages        ),
     .ClearOnAsyncReset ( ClearOnAsyncReset )
   ) i_cdc_reset_ctrlr_half_b (
@@ -176,10 +150,8 @@ module cc_cdc_reset_ctrlr
     .isolate_o          ( b_isolate_o          ),
     .isolate_ack_i      ( b_isolate_ack_i      ),
     (* async *) .async_next_phase_o ( async_b2a_next_phase ),
-    (* async *) .async_req_o        ( async_b2a_req        ),
     (* async *) .async_ack_i        ( async_a2b_ack        ),
     (* async *) .async_next_phase_i ( async_a2b_next_phase ),
-    (* async *) .async_req_i        ( async_a2b_req        ),
     (* async *) .async_ack_o        ( async_b2a_ack        )
   );
 endmodule
@@ -188,9 +160,7 @@ endmodule
 module cc_cdc_reset_ctrlr_half
   import cc_pkg::*;
 #(
-  /// The number of synchronization stages to use for the
-  /// clear signal request/acknowledge. Must be less than
-  /// the number of sync stages used in the CDC
+  /// Synchronization stages for phase and acknowledgment, with a minimum of two.
   parameter int unsigned SyncStages = 2,
   /// Whether an asynchronous reset shall cause a clear
   /// request to be sent to the other side.
@@ -204,319 +174,120 @@ module cc_cdc_reset_ctrlr_half
   input logic                  isolate_ack_i,
   output logic                 clear_o,
   input logic                  clear_ack_i,
-  // Asynchronous clear sequence hanshaking
+  // Asynchronous clear sequence
   output cdc_clear_seq_phase_e async_next_phase_o,
-  output logic                 async_req_o,
-  input logic                  async_ack_i,
-  input cdc_clear_seq_phase_e  async_next_phase_i,
-  input logic                  async_req_i,
-  output logic                 async_ack_o
+  input  logic [2:0]           async_ack_i,
+  input  cdc_clear_seq_phase_e async_next_phase_i,
+  output logic [2:0]           async_ack_o
 );
 
-
-  // How this module works:
-
-  // The module is split into two parts. The initiator part consists of an FSM
-  // that is triggered by the clear_i signal and transitions through reset
-  // sequence. During those transitions, the `initiator_isolate_out` and
-  // `initiator_clear_out` signals are asserted appropriately.
-
-  // The receiver part receives the state transitions from the other clock
-  // domain (initiator part of the `cc_cdc_reset_ctrlr_half` instance in the other
-  // clock domain) and asserts the `receiver_isolate_out` and
-  // `receiver_clear_out` appropriately (considering the `isolate_ack_i`
-  // signal).
-
-  // In both, the initiator and the receiver part, the respective FSM
-  // transitions through 4 phases. In the ISOLATE phase, the isolate signal is
-  // asserted and the connected CDCs are expected to block all further
-  // interactions with the outside world and acknowledge the isolation with the
-  // isolate_ack_i signal. In the CLEAR phase, the clear signal is asserted
-  // which resets the internal state of the CDC while keeping the isolate signal
-  // asserted. In the POST_CLEAR phase, the clear signal is deasserted. Finally,
-  // when returning to the IDLE phase, the isolate signal is deasserted to
-  // continue normal operation. The FSM uses a dedicated 4-phase handshaking CDC
-  // to transition between the phases in lock-step and transmits the current
-  // state to the other domain to avoid issues if the other domain is reset
-  // asynchronously while a clear procedure is pending.
-
-  //---------------------- Initiator Side ----------------------
-  // Sends clear sequence state transitions to the other side.
-   typedef enum logic[3:0] {
-     IDLE,
-     ISOLATE,
-     WAIT_ISOLATE_PHASE_ACK,
-     WAIT_ISOLATE_ACK,
-     CLEAR,
-     WAIT_CLEAR_PHASE_ACK,
-     WAIT_CLEAR_ACK,
-     POST_CLEAR,
-     FINISHED
-  } initiator_state_e;
-  initiator_state_e initiator_state_d, initiator_state_q;
-  localparam initiator_state_e InitiatorStateResetValue = ClearOnAsyncReset ? ISOLATE : IDLE;
-
-  // The current phase of the clear sequence, sent to the other side using a
-  // 4-phase CDC
-  cdc_clear_seq_phase_e      initiator_clear_seq_phase;
-  logic                      initiator_phase_transition_req;
-  logic                      initiator_phase_transition_ack;
-  logic                      initiator_isolate_out;
-  logic                      initiator_clear_out;
-
-  // The phase CDC is a real CDC even when callers pass a reduced latency for
-  // synchronous-clear-only configurations.
   localparam int unsigned ResetSyncStages = (SyncStages > 2) ? SyncStages : 2;
+  // A skewed jump from POST_CLEAR to ISOLATE can show IDLE for two samples.
+  localparam int unsigned StableSamples = (ResetSyncStages > 3) ? ResetSyncStages : 3;
+  localparam cdc_clear_seq_phase_e ResetPhase =
+      ClearOnAsyncReset ? CDC_CLEAR_PHASE_ISOLATE : CDC_CLEAR_PHASE_IDLE;
 
-  always_comb begin
-    initiator_state_d              = initiator_state_q;
-    initiator_phase_transition_req = 1'b0;
-    initiator_isolate_out          = 1'b0;
-    initiator_clear_out            = 1'b0;
-    initiator_clear_seq_phase      = CDC_CLEAR_PHASE_IDLE;
+  localparam logic [2:0] AckIsolate   = 3'b001;
+  localparam logic [2:0] AckClear     = 3'b010;
+  localparam logic [2:0] AckPostClear = 3'b100;
 
-    case (initiator_state_q)
-      IDLE: begin
-        if (clear_i) begin
-          initiator_state_d = ISOLATE;
-        end
-      end
+  (* dont_touch = "true", fsm_encoding = "none" *)
+  cdc_clear_seq_phase_e phase_q;
+  cdc_clear_seq_phase_e phase_d;
+  (* dont_touch = "true" *)
+  logic [2:0] ack_q;
+  logic [2:0] ack_d;
+  logic [$bits(cdc_clear_seq_phase_e)-1:0] remote_phase, remote_phase_q;
+  logic remote_phase_stable;
+  logic [2:0] remote_ack;
+  logic isolate_done_d, isolate_done_q;
 
-      ISOLATE: begin
-        initiator_phase_transition_req = 1'b1;
-        initiator_clear_seq_phase      = CDC_CLEAR_PHASE_ISOLATE;
-        initiator_isolate_out          = 1'b1;
-        initiator_clear_out            = 1'b0;
-        if (initiator_phase_transition_ack && isolate_ack_i) begin
-          initiator_state_d = CLEAR;
-        end else if (initiator_phase_transition_ack) begin
-          initiator_state_d = WAIT_ISOLATE_ACK;
-        end else if (isolate_ack_i) begin
-          initiator_state_d = WAIT_ISOLATE_PHASE_ACK;
-        end
-      end
-
-      WAIT_ISOLATE_ACK: begin
-        initiator_isolate_out     = 1'b1;
-        initiator_clear_out       = 1'b0;
-        initiator_clear_seq_phase = CDC_CLEAR_PHASE_ISOLATE;
-        if (isolate_ack_i) begin
-          initiator_state_d = CLEAR;
-        end
-      end
-
-      WAIT_ISOLATE_PHASE_ACK: begin
-        initiator_phase_transition_req = 1'b1;
-        initiator_clear_seq_phase      = CDC_CLEAR_PHASE_ISOLATE;
-        initiator_isolate_out          = 1'b1;
-        initiator_clear_out            = 1'b0;
-        if (initiator_phase_transition_ack) begin
-          initiator_state_d = CLEAR;
-        end
-      end
-
-      CLEAR: begin
-        initiator_isolate_out          = 1'b1;
-        initiator_clear_out            = 1'b1;
-        initiator_phase_transition_req = 1'b1;
-        initiator_clear_seq_phase      = CDC_CLEAR_PHASE_CLEAR;
-        if (initiator_phase_transition_ack && clear_ack_i) begin
-          initiator_state_d = POST_CLEAR;
-        end else if (initiator_phase_transition_ack) begin
-          initiator_state_d = WAIT_CLEAR_ACK;
-        end else if (clear_ack_i) begin
-          initiator_state_d = WAIT_CLEAR_PHASE_ACK;
-        end
-      end
-
-      WAIT_CLEAR_ACK: begin
-        initiator_isolate_out     = 1'b1;
-        initiator_clear_out       = 1'b1;
-        initiator_clear_seq_phase = CDC_CLEAR_PHASE_CLEAR;
-        if (clear_ack_i) begin
-          initiator_state_d = POST_CLEAR;
-        end
-      end
-
-      WAIT_CLEAR_PHASE_ACK: begin
-        initiator_phase_transition_req = 1'b1;
-        initiator_clear_seq_phase      = CDC_CLEAR_PHASE_CLEAR;
-        initiator_isolate_out          = 1'b1;
-        initiator_clear_out            = 1'b1;
-        if (initiator_phase_transition_ack) begin
-          initiator_state_d = POST_CLEAR;
-        end
-      end
-
-      POST_CLEAR: begin
-        initiator_isolate_out          = 1'b1;
-        initiator_clear_out            = 1'b0;
-        initiator_phase_transition_req = 1'b1;
-        initiator_clear_seq_phase      = CDC_CLEAR_PHASE_POST_CLEAR;
-        if (initiator_phase_transition_ack) begin
-          initiator_state_d = FINISHED;
-        end
-      end
-
-      FINISHED: begin
-        initiator_isolate_out          = 1'b1;
-        initiator_clear_out            = 1'b0;
-        initiator_phase_transition_req = 1'b1;
-        initiator_clear_seq_phase      = CDC_CLEAR_PHASE_IDLE;
-        if (initiator_phase_transition_ack) begin
-          initiator_state_d = IDLE;
-        end
-      end
-
-      default: begin
-        initiator_state_d = ISOLATE;
-      end
-    endcase
+  for (genvar i = 0; i < $bits(remote_phase); i++) begin : gen_sync_phase
+    tc_sync #(
+      .Stages     ( ResetSyncStages ),
+      .ResetValue ( ResetPhase[i]   )
+    ) i_sync_phase (
+      .clk_i,
+      .rst_ni,
+      .serial_i ( async_next_phase_i[i] ),
+      .serial_o ( remote_phase[i]       )
+    );
   end
 
-  // Start in the ISOLATE state if asynchronous reset should launch a clear sequence.
-  `FF(initiator_state_q, initiator_state_d, InitiatorStateResetValue, clk_i, rst_ni)
-
-  // Initiator CDC SRC
-  // We use 4 phase handshaking. That way it doesn't matter if one side is
-  // sudenly reset asynchronously. With a 2phase CDC, one-sided async resets might
-  // introduce spurios transactions.
-
-  cc_cdc_4phase_src #(
-    .data_t(cdc_clear_seq_phase_e),
-    .SyncStages(ResetSyncStages),
-    .Decoupled(0), // Important! The CDC must not be in decoupled mode.
-                   // Otherwise we will proceed to the next state without
-                   // waiting for the new state to arrive on the other side.
-    .SendResetMsg(ClearOnAsyncReset), // Send the ISOLATE phase request immediately on async
-                                      // reset if async reset synchronization is enabled.
-    .ResetMsg(CDC_CLEAR_PHASE_ISOLATE)
-  ) i_state_transition_cdc_src(
-    .clk_i,
-    .rst_ni,
-    .data_i(initiator_clear_seq_phase),
-    .valid_i(initiator_phase_transition_req),
-    .ready_o(initiator_phase_transition_ack),
-    .async_req_o,
-    .async_ack_i,
-    .async_data_o(async_next_phase_o)
-  );
-
-
-  //---------------------- Receiver Side ----------------------
-  // This part of the circuit receives clear sequence state transitions from the
-  // other side.
-
-  cdc_clear_seq_phase_e receiver_phase_d, receiver_phase_q;
-  cdc_clear_seq_phase_e receiver_effective_phase;
-  cdc_clear_seq_phase_e receiver_next_phase;
-
-  logic receiver_phase_req;
-  logic receiver_phase_ack;
-  logic receiver_phase_pending_d, receiver_phase_pending_q;
-  logic receiver_phase_done_d, receiver_phase_done_q;
-
-  logic receiver_capture_phase;
-
-  logic receiver_isolate_out;
-  logic receiver_clear_out;
-
-  cc_cdc_4phase_dst #(
-    .data_t(cdc_clear_seq_phase_e),
-    .SyncStages(ResetSyncStages),
-    .Decoupled(0) // Important! The CDC must not be in decoupled mode. Otherwise
-                  // we will proceed to the next state without waiting for the
-                  // new state to arrive on the other side.
-  ) i_state_transition_cdc_dst(
-    .clk_i,
-    .rst_ni,
-    .data_o(receiver_next_phase),
-    .valid_o(receiver_phase_req),
-    .ready_i(receiver_phase_ack),
-    .async_req_i,
-    .async_ack_o,
-    .async_data_i(async_next_phase_i)
-  );
-
-  // Capture async phase payload after synchronized request
-  // Do not decode receiver_next_phase into clear/isolate
-  assign receiver_capture_phase =
-      receiver_phase_req
-   && !receiver_phase_pending_q
-   && !receiver_phase_done_q;
-
-  always_comb begin
-    receiver_phase_d         = receiver_phase_q;
-    receiver_phase_pending_d = receiver_phase_pending_q;
-    receiver_phase_done_d    = receiver_phase_done_q;
-
-    if (!receiver_phase_req) begin
-      receiver_phase_done_d = 1'b0;
-    end
-
-    if (receiver_capture_phase) begin
-      receiver_phase_d         = receiver_next_phase;
-      receiver_phase_pending_d = 1'b1;
-    end
-
-    if (receiver_phase_ack) begin
-      receiver_phase_pending_d = 1'b0;
-      receiver_phase_done_d    = 1'b1;
-    end
+  for (genvar i = 0; i < $bits(remote_ack); i++) begin : gen_sync_ack
+    tc_sync #(
+      .Stages ( ResetSyncStages )
+    ) i_sync_ack (
+      .clk_i,
+      .rst_ni,
+      .serial_i ( async_ack_i[i] ),
+      .serial_o ( remote_ack[i]  )
+    );
   end
 
-  `FF(receiver_phase_q,         receiver_phase_d,         CDC_CLEAR_PHASE_IDLE, clk_i, rst_ni)
-  `FF(receiver_phase_pending_q, receiver_phase_pending_d, 1'b0,                 clk_i, rst_ni)
-  `FF(receiver_phase_done_q,    receiver_phase_done_d,    1'b0,                 clk_i, rst_ni)
+  // A single stale acknowledgment can still cross on the first edge after reset.
+  assign isolate_done_d = phase_q == CDC_CLEAR_PHASE_ISOLATE && isolate_ack_i &&
+                          remote_ack == AckIsolate;
+  `FF(isolate_done_q, isolate_done_d, 1'b0, clk_i, rst_ni)
 
-  assign receiver_effective_phase = receiver_phase_q;
-
+  // Only an exact one-hot acknowledgment advances the initiator.
   always_comb begin
-    receiver_isolate_out = 1'b0;
-    receiver_clear_out   = 1'b0;
-    receiver_phase_ack   = 1'b0;
-
-    unique case (receiver_effective_phase)
+    phase_d = phase_q;
+    unique case (phase_q)
       CDC_CLEAR_PHASE_IDLE: begin
-        receiver_clear_out   = 1'b0;
-        receiver_isolate_out = 1'b0;
-        receiver_phase_ack   = receiver_phase_req && receiver_phase_pending_q;
+        if (clear_i) phase_d = CDC_CLEAR_PHASE_ISOLATE;
       end
       CDC_CLEAR_PHASE_ISOLATE: begin
-        receiver_clear_out   = 1'b0;
-        receiver_isolate_out = 1'b1;
-        receiver_phase_ack   = receiver_phase_req && receiver_phase_pending_q && isolate_ack_i;
+        if (isolate_done_q && isolate_done_d) phase_d = CDC_CLEAR_PHASE_CLEAR;
       end
       CDC_CLEAR_PHASE_CLEAR: begin
-        receiver_clear_out   = 1'b1;
-        receiver_isolate_out = 1'b1;
-        receiver_phase_ack   = receiver_phase_req && receiver_phase_pending_q && clear_ack_i;
+        if (clear_ack_i && remote_ack == AckClear) phase_d = CDC_CLEAR_PHASE_POST_CLEAR;
       end
       CDC_CLEAR_PHASE_POST_CLEAR: begin
-        receiver_clear_out   = 1'b0;
-        receiver_isolate_out = 1'b1;
-        receiver_phase_ack   = receiver_phase_req && receiver_phase_pending_q;
+        if (remote_ack == AckPostClear) phase_d = CDC_CLEAR_PHASE_IDLE;
       end
-      default: begin
-        receiver_clear_out   = 1'b0;
-        receiver_isolate_out = 1'b0;
-        receiver_phase_ack   = 1'b0;
-      end
+      default: phase_d = CDC_CLEAR_PHASE_ISOLATE;
     endcase
+  end
 
-    // Preserve async-reset ordering margin without async_next_phase_i decode
-    if (receiver_capture_phase) begin
-      receiver_isolate_out = 1'b1;
+  // Requiring StableSamples matching samples rejects skewed and stale phases.
+  localparam int unsigned RunMax = StableSamples - 2;
+  logic [$clog2(RunMax+1)-1:0] run_d, run_q;
+  logic remote_phase_same;
+
+  assign remote_phase_same = remote_phase == remote_phase_q;
+
+  always_comb begin
+    run_d = run_q;
+    if (!remote_phase_same)   run_d = '0;
+    else if (run_q != RunMax) run_d = run_q + 1'b1;
+  end
+
+  assign remote_phase_stable = remote_phase_same && run_q == RunMax;
+
+  `FF(remote_phase_q, remote_phase, ResetPhase, clk_i, rst_ni)
+  `FF(run_q,          run_d,        RunMax,     clk_i, rst_ni)
+
+  always_comb begin
+    ack_d = '0;
+    if (remote_phase_stable) begin
+      unique case (remote_phase)
+        CDC_CLEAR_PHASE_ISOLATE:    if (isolate_ack_i) ack_d = AckIsolate;
+        CDC_CLEAR_PHASE_CLEAR:      if (clear_ack_i)   ack_d = AckClear;
+        CDC_CLEAR_PHASE_POST_CLEAR: ack_d = AckPostClear;
+        default:                    ack_d = '0;
+      endcase
     end
   end
 
-  // Output Assignment
+  `FF(phase_q, phase_d, ResetPhase, clk_i, rst_ni)
+  `FF(ack_q,   ack_d,   '0,         clk_i, rst_ni)
 
-  // The clear and isolate signal are the OR combination of the receiver and
-  // initiator's clear/isolate signal. This ensures that the correct sequence is
-  // followed even if both sides are cleared independently at roughly the same
-  // time.
-  assign clear_o = initiator_clear_out || receiver_clear_out;
-  assign isolate_o = initiator_isolate_out || receiver_isolate_out;
+  assign async_next_phase_o = phase_q;
+  assign async_ack_o        = ack_q;
+
+  assign isolate_o = phase_q != CDC_CLEAR_PHASE_IDLE ||
+                     !(remote_phase == CDC_CLEAR_PHASE_IDLE && remote_phase_stable);
+  assign clear_o   = phase_q == CDC_CLEAR_PHASE_CLEAR || remote_phase == CDC_CLEAR_PHASE_CLEAR;
 
 endmodule : cc_cdc_reset_ctrlr_half

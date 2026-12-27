@@ -16,13 +16,11 @@
 // Prove the local clear/isolate FSM contract of one reset-controller half,
 // including phase decode, output consistency, and initiator state transitions.
 
-module cc_cdc_reset_ctrlr_half_properties #(
-  parameter logic CLEAR_ON_ASYNC_RESET = 1'b1,
-`ifdef CC_CDC_RESET_CTRLR_ASSUME_REMOTE_PHASE
-  parameter logic ASSUME_REMOTE_PHASE = 1'b1
-`else
-  parameter logic ASSUME_REMOTE_PHASE = 1'b0
-`endif
+module cc_cdc_reset_ctrlr_half_properties
+  import cc_pkg::*;
+#(
+  parameter int unsigned SYNC_STAGES          = 2,
+  parameter logic        CLEAR_ON_ASYNC_RESET = 1'b1
 )(
   input wire       clk_i,
   input wire       rst_ni,
@@ -32,287 +30,112 @@ module cc_cdc_reset_ctrlr_half_properties #(
   input wire       clear_o,
   input wire       clear_ack_i,
   input wire [1:0] async_next_phase_o,
-  input wire       async_req_o,
-  input wire [1:0] async_next_phase_i,
-  input wire       async_req_i,
-  input wire       async_ack_o,
-  input wire [3:0] initiator_state_q,
-  input wire       initiator_phase_transition_ack,
-  input wire [1:0] initiator_clear_seq_phase,
-  input wire       initiator_phase_transition_req,
-  input wire       initiator_isolate_out,
-  input wire       initiator_clear_out,
-  input wire [1:0] receiver_phase_q,
-  input wire [1:0] receiver_effective_phase,
-  input wire [1:0] receiver_next_phase,
-  input wire       receiver_phase_req,
-  input wire       receiver_phase_ack,
-  input wire       receiver_phase_pending_q,
-  input wire       receiver_isolate_out,
-  input wire       receiver_clear_out
+  input wire [2:0] async_ack_o,
+  input wire [1:0] remote_phase,
+  input wire [2:0] remote_ack
 );
 
-  localparam logic [1:0] PhaseIdle      = 2'd0;
-  localparam logic [1:0] PhaseIsolate   = 2'd1;
-  localparam logic [1:0] PhaseClear     = 2'd2;
-  localparam logic [1:0] PhasePostClear = 2'd3;
-
-  localparam logic [3:0] InitIdle                = 4'd0;
-  localparam logic [3:0] InitIsolate             = 4'd1;
-  localparam logic [3:0] InitWaitIsolatePhaseAck = 4'd2;
-  localparam logic [3:0] InitWaitIsolateAck      = 4'd3;
-  localparam logic [3:0] InitClear               = 4'd4;
-  localparam logic [3:0] InitWaitClearPhaseAck   = 4'd5;
-  localparam logic [3:0] InitWaitClearAck        = 4'd6;
-  localparam logic [3:0] InitPostClear           = 4'd7;
-  localparam logic [3:0] InitFinished            = 4'd8;
-
-  function automatic logic valid_phase(input logic [1:0] phase);
-    case (phase)
-      PhaseIdle, PhaseIsolate, PhaseClear, PhasePostClear: valid_phase = 1'b1;
-      default: valid_phase = 1'b0;
-    endcase
-  endfunction
-
-  function automatic logic valid_initiator_state(input logic [3:0] state);
-    case (state)
-      InitIdle,
-      InitIsolate,
-      InitWaitIsolatePhaseAck,
-      InitWaitIsolateAck,
-      InitClear,
-      InitWaitClearPhaseAck,
-      InitWaitClearAck,
-      InitPostClear,
-      InitFinished: valid_initiator_state = 1'b1;
-      default: valid_initiator_state = 1'b0;
-    endcase
-  endfunction
+  localparam logic [2:0] AckIsolate   = 3'b001;
+  localparam logic [2:0] AckClear     = 3'b010;
+  localparam logic [2:0] AckPostClear = 3'b100;
+  // The reset phase starts stable. A new phase needs this many matching samples.
+  localparam int unsigned StableSamples = (SYNC_STAGES > 3) ? SYNC_STAGES : 3;
 
   logic init_q = 1'b0;
+  logic past_valid_q;
+  logic isolate_seen_q;
+  logic [1:0] previous_phase_q;
+  // Length of the run of equal samples that ends with previous_phase_q.
+  logic [$clog2(StableSamples+1)-1:0] run_length_q;
+  logic remote_stable;
 
-  // Reset modeling: force the first sampled cycle into reset so the proof starts
-  // from a reachable reset-controller half state.
+  assign remote_stable = remote_phase == previous_phase_q && run_length_q + 1 >= StableSamples;
+
   always_ff @(posedge clk_i) begin
     init_q <= 1'b1;
-    if (!init_q) begin
-      assume (!rst_ni);
-    end
   end
 
-  // Combinational contract: These checks tie the public clear/isolate
-  // outputs to the initiator/receiver halves and validate receiver phase decode.
-  always_comb begin
+  // A reset between local edges invalidates the previous sample.
+  always_ff @(posedge clk_i, negedge rst_ni) begin
     if (!rst_ni) begin
-      if (CLEAR_ON_ASYNC_RESET) begin
-        assert (initiator_state_q == InitIsolate);
-      end else begin
-        assert (initiator_state_q == InitIdle);
-      end
-      assert (receiver_phase_q == PhaseIdle);
-      assert (receiver_effective_phase == PhaseIdle);
-    end
-
-    if (rst_ni) begin
-      assert (clear_o == (initiator_clear_out || receiver_clear_out));
-      assert (isolate_o == (initiator_isolate_out || receiver_isolate_out));
-      assert (!clear_o || isolate_o);
-      assert (!initiator_clear_out || initiator_isolate_out);
-      assert (!receiver_clear_out || receiver_isolate_out);
-
-      assert (valid_initiator_state(initiator_state_q));
-      assert (valid_phase(receiver_phase_q));
-      assert (valid_phase(receiver_effective_phase));
-
-      if (async_req_o) begin
-        assert (valid_phase(async_next_phase_o));
-      end
-
-      if (initiator_phase_transition_req) begin
-        assert (valid_phase(initiator_clear_seq_phase));
-      end
-
-      if (receiver_phase_req) begin
-        if (ASSUME_REMOTE_PHASE) begin
-          assume (valid_phase(receiver_next_phase));
-        end else begin
-          assert (valid_phase(receiver_next_phase));
-        end
-      end
-
-      case (receiver_effective_phase)
-        PhaseIdle: begin
-          assert (!receiver_clear_out);
-        end
-        PhaseIsolate: begin
-          assert (!receiver_clear_out);
-          assert (receiver_isolate_out);
-        end
-        PhaseClear: begin
-          assert (receiver_clear_out);
-          assert (receiver_isolate_out);
-        end
-        PhasePostClear: begin
-          assert (!receiver_clear_out);
-          assert (receiver_isolate_out);
-        end
-        default: begin
-        end
-      endcase
-
-      if (receiver_phase_ack) begin
-        assert (receiver_phase_pending_q);
-      end
-
-      if (receiver_clear_out) begin
-        assert (receiver_effective_phase == PhaseClear);
-      end
-
-      if (receiver_phase_ack && receiver_effective_phase == PhaseClear) begin
-        assert (clear_ack_i);
-      end
-
-      if (receiver_phase_ack && receiver_effective_phase == PhaseIsolate) begin
-        assert (isolate_ack_i);
-      end
+      past_valid_q     <= 1'b0;
+      isolate_seen_q   <= 1'b0;
+      previous_phase_q <= CLEAR_ON_ASYNC_RESET ? CDC_CLEAR_PHASE_ISOLATE : CDC_CLEAR_PHASE_IDLE;
+      run_length_q     <= StableSamples;
+    end else begin
+      past_valid_q     <= 1'b1;
+      isolate_seen_q   <= async_next_phase_o == CDC_CLEAR_PHASE_ISOLATE &&
+                          isolate_ack_i && remote_ack == AckIsolate;
+      previous_phase_q <= remote_phase;
+      if (remote_phase != previous_phase_q)  run_length_q <= 1;
+      else if (run_length_q < StableSamples) run_length_q <= run_length_q + 1;
     end
   end
 
-  // Sequential local-state checks. These assert the output contract of each
-  // initiator state and require stalled receiver phases to stay stable.
-  always_ff @(posedge clk_i) begin
-    if (rst_ni && init_q) begin
-      if (receiver_phase_req && !receiver_phase_ack) begin
-        if (ASSUME_REMOTE_PHASE) begin
-          assume (receiver_next_phase == $past(receiver_next_phase));
-        end else begin
-          assert (receiver_next_phase == $past(receiver_next_phase));
-        end
-      end
-
-      if (initiator_state_q == InitIdle) begin
-        assert (!initiator_isolate_out);
-        assert (!initiator_clear_out);
-        assert (!initiator_phase_transition_req);
-      end
-
-      if (initiator_state_q == InitIsolate ||
-          initiator_state_q == InitWaitIsolatePhaseAck) begin
-        assert (initiator_isolate_out);
-        assert (!initiator_clear_out);
-        assert (initiator_phase_transition_req);
-        assert (initiator_clear_seq_phase == PhaseIsolate);
-      end
-
-      if (initiator_state_q == InitWaitIsolateAck) begin
-        assert (initiator_isolate_out);
-        assert (!initiator_clear_out);
-        assert (!initiator_phase_transition_req);
-        assert (initiator_clear_seq_phase == PhaseIsolate);
-      end
-
-      if (initiator_state_q == InitClear ||
-          initiator_state_q == InitWaitClearPhaseAck) begin
-        assert (initiator_isolate_out);
-        assert (initiator_clear_out);
-        assert (initiator_phase_transition_req);
-        assert (initiator_clear_seq_phase == PhaseClear);
-      end
-
-      if (initiator_state_q == InitWaitClearAck) begin
-        assert (initiator_isolate_out);
-        assert (initiator_clear_out);
-        assert (!initiator_phase_transition_req);
-        assert (initiator_clear_seq_phase == PhaseClear);
-      end
-
-      if (initiator_state_q == InitPostClear) begin
-        assert (initiator_isolate_out);
-        assert (!initiator_clear_out);
-        assert (initiator_phase_transition_req);
-        assert (initiator_clear_seq_phase == PhasePostClear);
-      end
-
-      if (initiator_state_q == InitFinished) begin
-        assert (initiator_isolate_out);
-        assert (!initiator_clear_out);
-        assert (initiator_phase_transition_req);
-        assert (initiator_clear_seq_phase == PhaseIdle);
-      end
+  always_comb begin
+    if (!init_q) assume (!rst_ni);
+    if (!rst_ni) begin
+      assert (async_next_phase_o == (CLEAR_ON_ASYNC_RESET ? CDC_CLEAR_PHASE_ISOLATE :
+                                                         CDC_CLEAR_PHASE_IDLE));
+      assert (async_ack_o == '0);
+      assert (isolate_o == CLEAR_ON_ASYNC_RESET);
+      assert (!clear_o);
     end
 
-    // Initiator transition relation: the next state must match the previous
-    // clear request, phase-CDC acknowledgement, and local isolate/clear ack.
-    if (rst_ni && $past(rst_ni) && init_q) begin
-      case ($past(initiator_state_q))
-        InitIdle: begin
-          assert (initiator_state_q == ($past(clear_i) ? InitIsolate : InitIdle));
+    assert ($onehot0(async_ack_o));
+    assert (isolate_o == (async_next_phase_o != CDC_CLEAR_PHASE_IDLE ||
+                          !(remote_phase == CDC_CLEAR_PHASE_IDLE && remote_stable)));
+    assert (clear_o == (async_next_phase_o == CDC_CLEAR_PHASE_CLEAR ||
+                        remote_phase == CDC_CLEAR_PHASE_CLEAR));
+    assert (!clear_o || isolate_o);
+  end
+
+  always_ff @(posedge clk_i) begin
+    if (rst_ni && past_valid_q) begin
+      // A transient phase can trigger isolation or clear, but must not be acknowledged.
+      if (!$past(remote_stable)) begin
+        assert (async_ack_o == '0);
+      end else begin
+        case ($past(remote_phase))
+          CDC_CLEAR_PHASE_ISOLATE: assert (async_ack_o == ($past(isolate_ack_i) ? AckIsolate : '0));
+          CDC_CLEAR_PHASE_CLEAR: assert (async_ack_o == ($past(clear_ack_i) ? AckClear : '0));
+          CDC_CLEAR_PHASE_POST_CLEAR: assert (async_ack_o == AckPostClear);
+          default: assert (async_ack_o == '0);
+        endcase
+      end
+
+      case ($past(async_next_phase_o))
+        CDC_CLEAR_PHASE_IDLE: begin
+          assert (async_next_phase_o == ($past(clear_i) ? CDC_CLEAR_PHASE_ISOLATE :
+                                                         CDC_CLEAR_PHASE_IDLE));
         end
-        InitIsolate: begin
-          if ($past(initiator_phase_transition_ack && isolate_ack_i)) begin
-            assert (initiator_state_q == InitClear);
-          end else if ($past(initiator_phase_transition_ack)) begin
-            assert (initiator_state_q == InitWaitIsolateAck);
-          end else if ($past(isolate_ack_i)) begin
-            assert (initiator_state_q == InitWaitIsolatePhaseAck);
-          end else begin
-            assert (initiator_state_q == InitIsolate);
-          end
+        CDC_CLEAR_PHASE_ISOLATE: begin
+          assert (async_next_phase_o == ($past(isolate_seen_q && isolate_ack_i &&
+                                               remote_ack == AckIsolate) ?
+                                         CDC_CLEAR_PHASE_CLEAR : CDC_CLEAR_PHASE_ISOLATE));
         end
-        InitWaitIsolateAck: begin
-          assert (initiator_state_q ==
-                  ($past(isolate_ack_i) ? InitClear : InitWaitIsolateAck));
+        CDC_CLEAR_PHASE_CLEAR: begin
+          assert (async_next_phase_o == ($past(clear_ack_i && remote_ack == AckClear) ?
+                                         CDC_CLEAR_PHASE_POST_CLEAR : CDC_CLEAR_PHASE_CLEAR));
         end
-        InitWaitIsolatePhaseAck: begin
-          assert (initiator_state_q ==
-                  ($past(initiator_phase_transition_ack) ? InitClear :
-                                                           InitWaitIsolatePhaseAck));
+        CDC_CLEAR_PHASE_POST_CLEAR: begin
+          assert (async_next_phase_o == ($past(remote_ack == AckPostClear) ?
+                                         CDC_CLEAR_PHASE_IDLE : CDC_CLEAR_PHASE_POST_CLEAR));
         end
-        InitClear: begin
-          if ($past(initiator_phase_transition_ack && clear_ack_i)) begin
-            assert (initiator_state_q == InitPostClear);
-          end else if ($past(initiator_phase_transition_ack)) begin
-            assert (initiator_state_q == InitWaitClearAck);
-          end else if ($past(clear_ack_i)) begin
-            assert (initiator_state_q == InitWaitClearPhaseAck);
-          end else begin
-            assert (initiator_state_q == InitClear);
-          end
-        end
-        InitWaitClearAck: begin
-          assert (initiator_state_q ==
-                  ($past(clear_ack_i) ? InitPostClear : InitWaitClearAck));
-        end
-        InitWaitClearPhaseAck: begin
-          assert (initiator_state_q ==
-                  ($past(initiator_phase_transition_ack) ? InitPostClear :
-                                                           InitWaitClearPhaseAck));
-        end
-        InitPostClear: begin
-          assert (initiator_state_q ==
-                  ($past(initiator_phase_transition_ack) ? InitFinished : InitPostClear));
-        end
-        InitFinished: begin
-          assert (initiator_state_q ==
-                  ($past(initiator_phase_transition_ack) ? InitIdle : InitFinished));
-        end
-        default: begin
-          assert (initiator_state_q == InitIsolate);
-        end
+        default: assert (1'b0);
       endcase
     end
 
-    // Cover the main local and remote clear phases
-    // so bounded runs exercise both sides of the bidirectional half.
-    cover (rst_ni && initiator_state_q == InitClear);
-    cover (rst_ni && initiator_state_q == InitPostClear);
-    cover (rst_ni && receiver_phase_q == PhaseClear);
+    cover (rst_ni && async_next_phase_o == CDC_CLEAR_PHASE_CLEAR);
+    cover (rst_ni && async_next_phase_o == CDC_CLEAR_PHASE_POST_CLEAR);
+    cover (rst_ni && remote_phase == CDC_CLEAR_PHASE_CLEAR);
   end
 
 endmodule
 
 
 bind cc_cdc_reset_ctrlr_half cc_cdc_reset_ctrlr_half_properties #(
+  .SYNC_STAGES(SyncStages),
   .CLEAR_ON_ASYNC_RESET(ClearOnAsyncReset)
 ) i_cc_cdc_reset_ctrlr_half_properties (
   .clk_i,
@@ -323,22 +146,7 @@ bind cc_cdc_reset_ctrlr_half cc_cdc_reset_ctrlr_half_properties #(
   .clear_o,
   .clear_ack_i,
   .async_next_phase_o,
-  .async_req_o,
-  .async_next_phase_i,
-  .async_req_i,
   .async_ack_o,
-  .initiator_state_q,
-  .initiator_phase_transition_ack,
-  .initiator_clear_seq_phase,
-  .initiator_phase_transition_req,
-  .initiator_isolate_out,
-  .initiator_clear_out,
-  .receiver_phase_q,
-  .receiver_effective_phase,
-  .receiver_next_phase,
-  .receiver_phase_req,
-  .receiver_phase_ack,
-  .receiver_phase_pending_q,
-  .receiver_isolate_out,
-  .receiver_clear_out
+  .remote_phase,
+  .remote_ack
 );

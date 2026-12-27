@@ -90,10 +90,8 @@
 /// should deactivate setup and hold checks on the asynchronous signals.
 ///
 /// async_data, async_wptr, and async_rptr are the FIFO storage and pointer CDCs
-/// for the actual data path. async_reset_src2dst_req,
-/// async_reset_dst2src_ack, async_reset_src2dst_next_phase,
-/// async_reset_dst2src_req, async_reset_src2dst_ack, and
-/// async_reset_dst2src_next_phase are the CDCs for the clearing state machines.
+/// for the actual data path. The clear sequencers exchange the phase and
+/// acknowledgment buses in both directions.
 ///
 /// ``` set_ungroup [get_designs cc_cdc_fifo_gray*] false set_boundary_optimization
 /// [get_designs cc_cdc_fifo_gray*] false set_max_delay min(T_src, T_dst) \
@@ -143,11 +141,9 @@ module cc_cdc_fifo_gray_clearable #(
   logic [LogDepth:0]  async_wptr;
   logic [LogDepth:0]  async_rptr;
   cc_pkg::cdc_clear_seq_phase_e async_reset_src2dst_next_phase;
-  logic async_reset_src2dst_req;
-  logic async_reset_dst2src_ack;
+  logic [2:0] async_reset_dst2src_ack;
   cc_pkg::cdc_clear_seq_phase_e async_reset_dst2src_next_phase;
-  logic async_reset_dst2src_req;
-  logic async_reset_src2dst_ack;
+  logic [2:0] async_reset_src2dst_ack;
 
   if (ClearOnAsyncReset) begin : gen_elaboration_assertion
     if (SyncStages < 3)
@@ -186,10 +182,8 @@ module cc_cdc_fifo_gray_clearable #(
     (* async *) .async_wptr_o              ( async_wptr                   ),
     (* async *) .async_rptr_i              ( async_rptr                   ),
     (* async *) .async_reset_next_phase_o  ( async_reset_src2dst_next_phase ),
-    (* async *) .async_reset_req_o         ( async_reset_src2dst_req        ),
     (* async *) .async_reset_ack_i         ( async_reset_dst2src_ack        ),
     (* async *) .async_reset_next_phase_i  ( async_reset_dst2src_next_phase ),
-    (* async *) .async_reset_req_i         ( async_reset_dst2src_req        ),
     (* async *) .async_reset_ack_o         ( async_reset_src2dst_ack        )
   );
 
@@ -211,10 +205,8 @@ module cc_cdc_fifo_gray_clearable #(
     (* async *) .async_wptr_i              ( async_wptr                   ),
     (* async *) .async_rptr_o              ( async_rptr                   ),
     (* async *) .async_reset_next_phase_o  ( async_reset_dst2src_next_phase ),
-    (* async *) .async_reset_req_o         ( async_reset_dst2src_req        ),
     (* async *) .async_reset_ack_i         ( async_reset_src2dst_ack        ),
     (* async *) .async_reset_next_phase_i  ( async_reset_src2dst_next_phase ),
-    (* async *) .async_reset_req_i         ( async_reset_src2dst_req        ),
     (* async *) .async_reset_ack_o         ( async_reset_dst2src_ack        )
   );
 
@@ -247,11 +239,9 @@ module cc_cdc_fifo_gray_clearable_src #(
   output logic  [LogDepth:0]      async_wptr_o,
   input  logic  [LogDepth:0]      async_rptr_i,
   output cc_pkg::cdc_clear_seq_phase_e async_reset_next_phase_o,
-  output logic async_reset_req_o,
-  input  logic async_reset_ack_i,
+  input  logic [2:0] async_reset_ack_i,
   input  cc_pkg::cdc_clear_seq_phase_e async_reset_next_phase_i,
-  input  logic async_reset_req_i,
-  output logic async_reset_ack_o
+  output logic [2:0] async_reset_ack_o
 );
 
   logic src_clear_req;
@@ -284,10 +274,8 @@ module cc_cdc_fifo_gray_clearable_src #(
     .isolate_o          ( src_isolate_req            ),
     .isolate_ack_i      ( src_isolate_ack_q          ),
     (* async *) .async_next_phase_o ( async_reset_next_phase_o ),
-    (* async *) .async_req_o        ( async_reset_req_o        ),
     (* async *) .async_ack_i        ( async_reset_ack_i        ),
     (* async *) .async_next_phase_i ( async_reset_next_phase_i ),
-    (* async *) .async_req_i        ( async_reset_req_i        ),
     (* async *) .async_ack_o        ( async_reset_ack_o        )
   );
 
@@ -339,11 +327,9 @@ module cc_cdc_fifo_gray_clearable_dst #(
   input  logic  [LogDepth:0]      async_wptr_i,
   output logic  [LogDepth:0]      async_rptr_o,
   output cc_pkg::cdc_clear_seq_phase_e async_reset_next_phase_o,
-  output logic async_reset_req_o,
-  input  logic async_reset_ack_i,
+  input  logic [2:0] async_reset_ack_i,
   input  cc_pkg::cdc_clear_seq_phase_e async_reset_next_phase_i,
-  input  logic async_reset_req_i,
-  output logic async_reset_ack_o
+  output logic [2:0] async_reset_ack_o
 );
 
   logic dst_clear_req;
@@ -376,10 +362,8 @@ module cc_cdc_fifo_gray_clearable_dst #(
     .isolate_o          ( dst_isolate_req            ),
     .isolate_ack_i      ( dst_isolate_ack_q          ),
     (* async *) .async_next_phase_o ( async_reset_next_phase_o ),
-    (* async *) .async_req_o        ( async_reset_req_o        ),
     (* async *) .async_ack_i        ( async_reset_ack_i        ),
     (* async *) .async_next_phase_i ( async_reset_next_phase_i ),
-    (* async *) .async_req_i        ( async_reset_req_i        ),
     (* async *) .async_ack_o        ( async_reset_ack_o        )
   );
 

@@ -743,14 +743,10 @@ module cc_cdc_fifo_clearable_tb_delay_injector #(
   logic [PtrWidth-1:0] async_rptr_from_dst;
   logic [PtrWidth-1:0] async_rptr_to_src;
 
-  logic async_reset_src2dst_req_from_src;
-  logic async_reset_src2dst_req_to_dst;
-  logic async_reset_src2dst_ack_from_dst;
-  logic async_reset_src2dst_ack_to_src;
-  logic async_reset_dst2src_req_from_dst;
-  logic async_reset_dst2src_req_to_src;
-  logic async_reset_dst2src_ack_from_src;
-  logic async_reset_dst2src_ack_to_dst;
+  logic [2:0] async_reset_src2dst_ack_from_dst;
+  logic [2:0] async_reset_src2dst_ack_to_src;
+  logic [2:0] async_reset_dst2src_ack_from_src;
+  logic [2:0] async_reset_dst2src_ack_to_dst;
   cdc_clear_seq_phase_e async_reset_src2dst_next_phase_from_src;
   cdc_clear_seq_phase_e async_reset_src2dst_next_phase_to_dst;
   cdc_clear_seq_phase_e async_reset_dst2src_next_phase_from_dst;
@@ -791,10 +787,8 @@ module cc_cdc_fifo_clearable_tb_delay_injector #(
     .async_wptr_o              ( async_wptr_from_src                   ),
     .async_rptr_i              ( async_rptr_to_src                     ),
     .async_reset_next_phase_o  ( async_reset_src2dst_next_phase_from_src ),
-    .async_reset_req_o         ( async_reset_src2dst_req_from_src        ),
     .async_reset_ack_i         ( async_reset_src2dst_ack_to_src          ),
     .async_reset_next_phase_i  ( async_reset_dst2src_next_phase_to_src   ),
-    .async_reset_req_i         ( async_reset_dst2src_req_to_src          ),
     .async_reset_ack_o         ( async_reset_dst2src_ack_from_src        )
   );
 
@@ -841,23 +835,15 @@ module cc_cdc_fifo_clearable_tb_delay_injector #(
     .async_wptr_i              ( async_wptr_to_dst                    ),
     .async_rptr_o              ( async_rptr_from_dst                  ),
     .async_reset_next_phase_o  ( async_reset_dst2src_next_phase_from_dst ),
-    .async_reset_req_o         ( async_reset_dst2src_req_from_dst        ),
     .async_reset_ack_i         ( async_reset_dst2src_ack_to_dst          ),
     .async_reset_next_phase_i  ( async_reset_src2dst_next_phase_to_dst   ),
-    .async_reset_req_i         ( async_reset_src2dst_req_to_dst          ),
     .async_reset_ack_o         ( async_reset_src2dst_ack_from_dst        )
   );
 
   // Clear-controller async handshakes get the same delay model as the FIFO CDC
   // channels so clear sequencing is exercised under timing skew as well.
-  cc_cdc_fifo_clearable_tb_bit_delay #(
-    .MAX_DELAY_PS ( MAX_DELAY_PS )
-  ) i_src2dst_req_delay (
-    .in_i  ( async_reset_src2dst_req_from_src ),
-    .out_o ( async_reset_src2dst_req_to_dst   )
-  );
-
-  cc_cdc_fifo_clearable_tb_bit_delay #(
+  cc_cdc_fifo_clearable_tb_bus_delay #(
+    .Width        ( 3            ),
     .MAX_DELAY_PS ( MAX_DELAY_PS )
   ) i_src2dst_ack_delay (
     .in_i  ( async_reset_src2dst_ack_from_dst ),
@@ -872,14 +858,8 @@ module cc_cdc_fifo_clearable_tb_delay_injector #(
     .out_o ( async_reset_src2dst_next_phase_to_dst_bits   )
   );
 
-  cc_cdc_fifo_clearable_tb_bit_delay #(
-    .MAX_DELAY_PS ( MAX_DELAY_PS )
-  ) i_dst2src_req_delay (
-    .in_i  ( async_reset_dst2src_req_from_dst ),
-    .out_o ( async_reset_dst2src_req_to_src   )
-  );
-
-  cc_cdc_fifo_clearable_tb_bit_delay #(
+  cc_cdc_fifo_clearable_tb_bus_delay #(
+    .Width        ( 3            ),
     .MAX_DELAY_PS ( MAX_DELAY_PS )
   ) i_dst2src_ack_delay (
     .in_i  ( async_reset_dst2src_ack_from_src ),

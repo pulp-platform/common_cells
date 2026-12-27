@@ -23,10 +23,8 @@
 /// CONSTRAINT: Requires max_delay of min_period(src_clk_i, dst_clk_i) through
 /// all asynchronous paths between the domains. The payload CDC uses
 /// async_payload_req, async_payload_ack, and async_payload_data for the actual
-/// data handshake. The clear sequencer CDCs use async_reset_src2dst_req,
-/// async_reset_dst2src_ack, async_reset_src2dst_next_phase,
-/// async_reset_dst2src_req, async_reset_src2dst_ack, and
-/// async_reset_dst2src_next_phase to handshake the clearing state machines.
+/// data handshake. The clear sequencer CDCs use the phase and acknowledgment buses
+/// in both directions.
 ///
 ///
 /// Reset Behavior:
@@ -87,11 +85,9 @@ module cc_cdc_2phase_clearable #(
   (* dont_touch = "true" *) data_t async_payload_data;
 
   // Asynchronous clear-controller phase handshakes between the domains.
-  (* dont_touch = "true" *) logic async_reset_src2dst_req;
-  (* dont_touch = "true" *) logic async_reset_dst2src_ack;
+  (* dont_touch = "true" *) logic [2:0] async_reset_dst2src_ack;
   (* dont_touch = "true" *) cc_pkg::cdc_clear_seq_phase_e async_reset_src2dst_next_phase;
-  (* dont_touch = "true" *) logic async_reset_dst2src_req;
-  (* dont_touch = "true" *) logic async_reset_src2dst_ack;
+  (* dont_touch = "true" *) logic [2:0] async_reset_src2dst_ack;
   (* dont_touch = "true" *) cc_pkg::cdc_clear_seq_phase_e async_reset_dst2src_next_phase;
 
   // Clear/isolate contract:
@@ -132,10 +128,8 @@ module cc_cdc_2phase_clearable #(
     (* async *) .async_payload_ack_i  ( async_payload_ack  ),
     (* async *) .async_payload_data_o ( async_payload_data ),
     (* async *) .async_reset_next_phase_o ( async_reset_src2dst_next_phase ),
-    (* async *) .async_reset_req_o        ( async_reset_src2dst_req        ),
     (* async *) .async_reset_ack_i        ( async_reset_dst2src_ack        ),
     (* async *) .async_reset_next_phase_i ( async_reset_dst2src_next_phase ),
-    (* async *) .async_reset_req_i        ( async_reset_dst2src_req        ),
     (* async *) .async_reset_ack_o        ( async_reset_src2dst_ack        )
   );
 
@@ -158,10 +152,8 @@ module cc_cdc_2phase_clearable #(
     (* async *) .async_payload_ack_o  ( async_payload_ack  ),
     (* async *) .async_payload_data_i ( async_payload_data ),
     (* async *) .async_reset_next_phase_o ( async_reset_dst2src_next_phase ),
-    (* async *) .async_reset_req_o        ( async_reset_dst2src_req        ),
     (* async *) .async_reset_ack_i        ( async_reset_src2dst_ack        ),
     (* async *) .async_reset_next_phase_i ( async_reset_src2dst_next_phase ),
-    (* async *) .async_reset_req_i        ( async_reset_src2dst_req        ),
     (* async *) .async_reset_ack_o        ( async_reset_dst2src_ack        )
   );
 
@@ -191,11 +183,9 @@ module cc_cdc_2phase_clearable_dst #(
   output logic async_payload_ack_o,
   input  data_t async_payload_data_i,
   output cc_pkg::cdc_clear_seq_phase_e async_reset_next_phase_o,
-  output logic async_reset_req_o,
-  input  logic async_reset_ack_i,
+  input  logic [2:0] async_reset_ack_i,
   input  cc_pkg::cdc_clear_seq_phase_e async_reset_next_phase_i,
-  input  logic async_reset_req_i,
-  output logic async_reset_ack_o
+  output logic [2:0] async_reset_ack_o
 );
 
   logic dst_clear_req;
@@ -230,10 +220,8 @@ module cc_cdc_2phase_clearable_dst #(
     .isolate_o          ( dst_isolate_req            ),
     .isolate_ack_i      ( dst_isolate_ack_q          ),
     (* async *) .async_next_phase_o ( async_reset_next_phase_o ),
-    (* async *) .async_req_o        ( async_reset_req_o        ),
     (* async *) .async_ack_i        ( async_reset_ack_i        ),
     (* async *) .async_next_phase_i ( async_reset_next_phase_i ),
-    (* async *) .async_req_i        ( async_reset_req_i        ),
     (* async *) .async_ack_o        ( async_reset_ack_o        )
   );
 
@@ -280,11 +268,9 @@ module cc_cdc_2phase_clearable_src #(
   input  logic async_payload_ack_i,
   output data_t async_payload_data_o,
   output cc_pkg::cdc_clear_seq_phase_e async_reset_next_phase_o,
-  output logic async_reset_req_o,
-  input  logic async_reset_ack_i,
+  input  logic [2:0] async_reset_ack_i,
   input  cc_pkg::cdc_clear_seq_phase_e async_reset_next_phase_i,
-  input  logic async_reset_req_i,
-  output logic async_reset_ack_o
+  output logic [2:0] async_reset_ack_o
 );
 
   logic src_clear_req;
@@ -319,10 +305,8 @@ module cc_cdc_2phase_clearable_src #(
     .isolate_o          ( src_isolate_req            ),
     .isolate_ack_i      ( src_isolate_ack_q          ),
     (* async *) .async_next_phase_o ( async_reset_next_phase_o ),
-    (* async *) .async_req_o        ( async_reset_req_o        ),
     (* async *) .async_ack_i        ( async_reset_ack_i        ),
     (* async *) .async_next_phase_i ( async_reset_next_phase_i ),
-    (* async *) .async_req_i        ( async_reset_req_i        ),
     (* async *) .async_ack_o        ( async_reset_ack_o        )
   );
 
