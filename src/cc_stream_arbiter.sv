@@ -9,9 +9,12 @@
 // specific language governing permissions and limitations under the License.
 
 // Stream arbiter: Arbitrates a parametrizable number of input streams (i.e., valid-ready
-// handshaking with dependency rules as in AXI4) to a single output stream.  Once `oup_valid_o` is
-// asserted, `oup_data_o` remains invariant until the output handshake has occurred.  The
-// arbitration scheme is fair round-robin tree, see `cc_rr_arb_tree` for details.
+// handshaking with dependency rules as in AXI4) to a single output stream.
+// - `ARB_RR`: Fair round-robin tree, see `cc_rr_arb_tree` for details.  Once `oup_valid_o` is
+//   asserted, `oup_data_o` remains invariant until the output handshake has occurred, provided that
+//   the inputs keep valid and data stable until their handshake, without reset or clear.
+// - `ARB_PRIO`: The valid input with the lowest index wins.  The decision is not locked:
+//   `oup_data_o` can change while the output waits for `oup_ready_i`, which AXI4 does not allow.
 
 module cc_stream_arbiter #(
     parameter type               data_t  = logic, // Vivado requires a default value.
