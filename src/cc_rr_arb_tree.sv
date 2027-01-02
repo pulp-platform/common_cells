@@ -16,8 +16,9 @@
 `include "common_cells/assertions.svh"
 `include "common_cells/registers.svh"
 
-/// The cc_rr_arb_tree employs non-starving round robin-arbitration - i.e., the priorities
-/// rotate each cycle.
+/// The cc_rr_arb_tree employs round-robin arbitration. Unless `ExtPrio` is set, the priorities are
+/// updated with each transfer at the output (`req_o && gnt_i`), and an input that holds its request
+/// until it is granted is not starved by the others, as long as there is no reset or clear.
 ///
 /// ## Fair vs. unfair Arbitration
 ///
@@ -25,28 +26,30 @@
 /// This module has an internal state `rr_q` which defines the highest priority input. (When
 /// `ExtPrio` is `1'b1` this state is provided from the outside.) The arbitration tree will
 /// choose the input with the same index as currently defined by the state if it has an active
-/// request. Otherwise a *random* other active input is selected. The parameter `FairArb` is used
-/// to distinguish between two methods of calculating the next state.
+/// request. Otherwise another active input is selected: at each node of the tree with requests on
+/// both sides, one bit of the state decides. While the output waits for its grant, `LockIn` freezes
+/// the requests that the tree and the next state use. Unless `ExtPrio` is set, the parameter
+/// `FairArb` is used to distinguish between two methods of calculating the next state.
 /// * `1'b0`: The next state is calculated by advancing the current state by one. This leads to the
-///           state being calculated without the context of the active request. Leading to an
-///           unfair throughput distribution if not all inputs have active requests.
-/// * `1'b1`: The next state jumps to the next unserved request with higher index.
-///           This is achieved by using two trailing-zero-counters (`cc_lzc`). The upper has the masked
-///           `req_i` signal with all indices which will have a higher priority in the next state.
-///           The trailing zero count defines the input index with the next highest priority after
-///           the current one is served. When the upper is empty the lower `cc_lzc` provides the
-///           wrapped index if there are outstanding requests with lower or same priority.
-/// The implication of throughput fairness on the module timing are:
-/// * The trailing zero counter (`cc_lzc`) has a loglog relation of input to output timing. This means
-///   that in this module the input to register path scales with Log(Log(`NumIn`)).
-/// * The `cc_rr_arb_tree` data multiplexing scales with Log(`NumIn`). This means that the input to output
-///   timing path of this module also scales scales with Log(`NumIn`).
-/// This implies that in this module the input to output path is always longer than the input to
-/// register path. As the output data usually also terminates in a register the parameter `FairArb`
-/// only has implications on the area. When it is `1'b0` a static plus one adder is instantiated.
-/// If it is `1'b1` two `cc_lzc`, a masking logic stage and a two input multiplexer are instantiated.
-/// However these are small in respect of the data multiplexers needed, as the width of the `req_i`
-/// signal is usually less as than `DataWidth`.
+///           state being calculated without the context of the active request. This can lead
+///           to an unfair throughput distribution if not all inputs have active requests.
+/// * `1'b1`: The next state is the next higher index with an active request, or the lowest index
+///           with an active request if there is none. This is achieved by using two
+///           trailing-zero-counters (`cc_lzc`). The upper has the requests with a higher index than
+///           the current state, the lower has all others and provides the wrapped index when the
+///           upper is empty.
+///           If the input at the current state has no request, the input served instead can also be
+///           the next state. It can then get two grants in a row while others wait.
+///           As long as every input holds its request until it is granted, without reset or clear,
+///           inputs that request continuously get the same throughput: while two inputs both
+///           request, their numbers of completed transfers differ by at most two. An input that
+///           withdraws requests can be starved.
+/// Neither method uses the index of the input that was served. This keeps the index multiplexers of
+/// the tree out of the path to the state register. When `FairArb` is `1'b0` a static plus one adder
+/// is instantiated. If it is `1'b1` two `cc_lzc`, a masking logic stage and a two input multiplexer
+/// are instantiated, which can also make the path from `req_i` to the state register longer.
+/// This logic is usually small compared with the data multiplexers, as `NumIn` is usually less than
+/// `DataWidth`. The depth of both the `cc_lzc` and the data multiplexers scales with Log(`NumIn`).
 module cc_rr_arb_tree #(
   /// Number of inputs to be arbitrated.
   parameter int unsigned NumIn      = 64,
@@ -71,11 +74,14 @@ module cc_rr_arb_tree #(
   /// The `LockIn` option prevents the arbiter from changing the arbitration
   /// decision when the arbiter is disabled. I.e., the index of the first request
   /// that wins the arbitration will be locked in case the destination is not
-  /// able to grant the request in the same cycle.
+  /// able to grant the request in the same cycle. This freezes the requests, not `data_i`, and an
+  /// input must hold its request until it is granted. Not allowed together with `ExtPrio`, where
+  /// no lock is built.
   ///
   /// Set to `1'b1` to enable.
   parameter bit          LockIn     = 1'b0,
-  /// When set, ensures that throughput gets distributed evenly between all inputs.
+  /// When set, inputs that request continuously get the same throughput, under the conditions given
+  /// in the header. Has no effect when `ExtPrio` is set.
   ///
   /// Set to `1'b0` to disable.
   parameter bit          FairArb    = 1'b1,

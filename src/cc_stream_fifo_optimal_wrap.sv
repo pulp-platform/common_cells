@@ -8,7 +8,7 @@
 /// Selects the smaller and faster spill register if the depth is 2 and the FIFO if
 /// the depth is >2. Throws an error for the meaningless configurations depth 0 and 1.
 module cc_stream_fifo_optimal_wrap #(
-    /// Depth can be arbitrary from 2 to 2**32
+    /// Depth can be arbitrary, but must be at least 2
     parameter int unsigned Depth = 32'd8,
     /// Type of the FIFO
     parameter type data_t = logic,

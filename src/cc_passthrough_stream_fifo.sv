@@ -13,7 +13,7 @@
 /// the same cycle data is popped. Creates longer timing paths but can use buffer space more
 /// efficiently.
 module cc_passthrough_stream_fifo #(
-    /// Depth can be arbitrary from 2 to 2**32
+    /// Depth can be arbitrary, but must be at least 2
     parameter int unsigned Depth       = 32'd8,
     /// Print information when the simulation launches
     parameter bit          PrintInfo   = 1'b0,

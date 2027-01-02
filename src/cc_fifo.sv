@@ -16,7 +16,7 @@
 module cc_fifo #(
     parameter bit          FallThrough = 1'b0, // fifo is in fall-through mode
     parameter int unsigned DataWidth   = 32,   // default data width if the fifo is of type logic
-    parameter int unsigned Depth       = 8,    // depth can be arbitrary from 0 to 2**32
+    parameter int unsigned Depth       = 8,    // depth can be arbitrary, but at least 1
     parameter type         data_t      = logic [DataWidth-1:0],
     // DO NOT OVERWRITE THIS PARAMETER
     localparam int unsigned UsageWidth = cc_pkg::cnt_width(Depth)

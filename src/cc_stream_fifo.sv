@@ -15,7 +15,7 @@ module cc_stream_fifo #(
     parameter bit          FallThrough = 1'b0,
     /// Default data width if the fifo is of type logic
     parameter int unsigned DataWidth   = 32,
-    /// Depth can be arbitrary from 0 to 2**32
+    /// Depth can be arbitrary, but must be at least 1
     parameter int unsigned Depth       = 8,
     parameter type         data_t      = logic [DataWidth-1:0],
     // DO NOT OVERWRITE THIS PARAMETER
